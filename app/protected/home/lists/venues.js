@@ -1,4 +1,4 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -13,13 +13,19 @@ import {
   View,
 } from "react-native";
 import FavoriteStar from "../../../../components/FavoriteStar";
+import ListFilterSheet, { FilterButton, activeFilterCount } from "../../../../components/ListFilters";
 import { api, getSession } from "../../../../lib/api";
 import { favorites } from "../../../../lib/toggles";
+import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
 
+// Venues are filtered by their type and their rating (not by music)
+const NO_FILTERS = { venueTypes: [], minRating: 0 };
+
 const VenueCard = memo(function VenueCard({ venue, showFavorite, onPress }) {
-  const { colors: COLORS } = useTheme();
+  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { t } = useI18n();
   const styles = useStyles();
   return (
     <Pressable
@@ -28,6 +34,7 @@ const VenueCard = memo(function VenueCard({ venue, showFavorite, onPress }) {
       accessibilityRole="button"
       accessibilityLabel={venue.title}
     >
+      {/* Photo tile: rating and save button on it */}
       <View style={styles.imageWrapper}>
         {venue.image ? (
           <Image source={{ uri: venue.image }} style={styles.image} contentFit="cover" transition={250} />
@@ -36,14 +43,20 @@ const VenueCard = memo(function VenueCard({ venue, showFavorite, onPress }) {
             <MaterialIcons name="storefront" size={40} color={COLORS.textSecondary} />
           </View>
         )}
-        <LinearGradient
-          colors={["transparent", "rgba(0, 0, 0, 0.75)"]}
-          style={styles.imageGradient}
-          pointerEvents="none"
-        />
-        <Text style={styles.title} numberOfLines={1}>
-          {venue.title}
-        </Text>
+        {/* Boosted today by a Venue Pro (listed first) */}
+        {venue.boosted && (
+          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.trendingBadge}>
+            <MaterialCommunityIcons name="trending-up" size={14} color={COLORS.onAccent} />
+            <Text style={styles.trendingText}>{t("venuePro.trending")}</Text>
+          </LinearGradient>
+        )}
+        {venue.ratingCount > 0 && (
+          <View style={styles.ratingBadge}>
+            <MaterialIcons name="star" size={14} color={COLORS.gold} />
+            <Text style={styles.ratingText}>{venue.ratingAvg}</Text>
+            <Text style={styles.ratingCount}>({venue.ratingCount})</Text>
+          </View>
+        )}
         {showFavorite && (
           <View style={styles.favoriteButton}>
             <FavoriteStar venueId={venue.id} style={styles.favoriteTouch} />
@@ -51,19 +64,25 @@ const VenueCard = memo(function VenueCard({ venue, showFavorite, onPress }) {
         )}
       </View>
 
+      {/* What it is, where, when it's open */}
       <View style={styles.info}>
-        <View style={styles.infoRow}>
-          <MaterialIcons name="place" size={16} color={COLORS.accent} />
-          <Text style={styles.infoText} numberOfLines={1}>
-            {venue.address}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <MaterialIcons name="schedule" size={16} color={COLORS.accent} />
-          <Text style={styles.infoText} numberOfLines={1}>
-            {venue.openHours}
-          </Text>
-        </View>
+        <Text style={styles.title} numberOfLines={1}>
+          {venue.title}
+        </Text>
+        {venue.types.length > 0 && (
+          <View style={styles.typeRow}>
+            <MaterialCommunityIcons name={venueTypeIcon(venue.types[0])} size={14} color={COLORS.accent} />
+            <Text style={styles.typeText} numberOfLines={1}>
+              {venue.types.map(venueTypeLabel).join(" · ")}
+            </Text>
+          </View>
+        )}
+        <Text style={styles.meta} numberOfLines={1}>
+          {venue.address}
+        </Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {venue.openHours}
+        </Text>
       </View>
     </Pressable>
   );
@@ -79,6 +98,9 @@ export default function Venues() {
   const [searchQuery, setSearchQuery] = useState("");
   const [userType, setUserType] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = activeFilterCount(filters);
 
   const fetchVenues = useCallback(
     () =>
@@ -93,6 +115,10 @@ export default function Venues() {
               address: venue.address || t("venue.noAddress"),
               openHours: venue.open_hours || t("venue.defaultHours"),
               image: venue.photo_ids[0] || null,
+              types: venue.types ?? [],
+              ratingAvg: venue.rating_avg ?? null,
+              ratingCount: venue.rating_count ?? 0,
+              boosted: !!venue.boosted,
             })),
           );
           setError(null);
@@ -119,13 +145,18 @@ export default function Venues() {
     setRefreshing(false);
   };
 
+  // Search by name, then the filters: venue type and minimum rating
   const filteredVenues = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!venues) return [];
-    return query
-      ? venues.filter((venue) => venue.title.toLowerCase().includes(query))
-      : venues;
-  }, [venues, searchQuery]);
+    return venues.filter(
+      (venue) =>
+        (!query || venue.title.toLowerCase().includes(query)) &&
+        (filters.venueTypes.length === 0 || venue.types.some((type) => filters.venueTypes.includes(type))) &&
+        (filters.minRating === 0 || venue.ratingAvg >= filters.minRating),
+    );
+  }, [venues, searchQuery, filters]);
+  const narrowed = !!searchQuery || filterCount > 0;
 
   const renderVenue = useCallback(
     ({ item }) => (
@@ -163,15 +194,15 @@ export default function Venues() {
     return (
       <View style={styles.message}>
         <MaterialIcons
-          name={searchQuery ? "search-off" : "storefront"}
+          name={narrowed ? "search-off" : "storefront"}
           size={44}
           color={COLORS.textSecondary}
         />
         <Text style={styles.messageTitle}>
-          {searchQuery ? t("home.noVenuesMatch") : t("home.noVenues")}
+          {narrowed ? t("home.noVenuesMatch") : t("home.noVenues")}
         </Text>
         <Text style={styles.messageText}>
-          {searchQuery ? t("home.tryDifferentName") : t("home.noVenuesHint")}
+          {filterCount > 0 ? t("filters.tryFewer") : searchQuery ? t("home.tryDifferentName") : t("home.noVenuesHint")}
         </Text>
       </View>
     );
@@ -179,23 +210,26 @@ export default function Venues() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.searchContainer}>
-        <MaterialIcons name="search" size={22} color={COLORS.textSecondary} />
-        <TextInput
-          style={styles.searchInput}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder={t("home.searchVenues")}
-          placeholderTextColor={COLORS.placeholder}
-          selectionColor={COLORS.accent}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-        {!!searchQuery && (
-          <Pressable onPress={() => setSearchQuery("")} hitSlop={10} accessibilityLabel={t("common.clearSearch")}>
-            <MaterialIcons name="cancel" size={20} color={COLORS.textSecondary} />
-          </Pressable>
-        )}
+      <View style={styles.searchRow}>
+        <View style={styles.searchContainer}>
+          <MaterialIcons name="search" size={22} color={COLORS.textSecondary} />
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={t("home.searchVenues")}
+            placeholderTextColor={COLORS.placeholder}
+            selectionColor={COLORS.accent}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          {!!searchQuery && (
+            <Pressable onPress={() => setSearchQuery("")} hitSlop={10} accessibilityLabel={t("common.clearSearch")}>
+              <MaterialIcons name="cancel" size={20} color={COLORS.textSecondary} />
+            </Pressable>
+          )}
+        </View>
+        <FilterButton count={filterCount} onPress={() => setFiltersOpen(true)} />
       </View>
       <FlatList
         data={filteredVenues}
@@ -215,6 +249,15 @@ export default function Venues() {
           />
         }
       />
+
+      <ListFilterSheet
+        visible={filtersOpen}
+        value={filters}
+        onChange={setFilters}
+        onReset={() => setFilters(NO_FILTERS)}
+        onClose={() => setFiltersOpen(false)}
+        resultLabel={t("map.showVenues", { count: filteredVenues.length })}
+      />
     </View>
   );
 }
@@ -228,16 +271,22 @@ const useStyles = makeStyles((COLORS) => ({
     opacity: 0.6,
   },
 
-  // Search
+  // Search + filter button
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 12,
+    marginTop: 10,
+    marginBottom: 4,
+  },
   searchContainer: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     backgroundColor: COLORS.surface,
     borderRadius: 14,
-    marginHorizontal: 12,
-    marginTop: 10,
-    marginBottom: 4,
     paddingHorizontal: 12,
   },
   searchInput: {
@@ -250,80 +299,111 @@ const useStyles = makeStyles((COLORS) => ({
   // List
   list: {
     flexGrow: 1,
-    padding: 12,
-    gap: 14,
+    padding: 14,
+    gap: 18,
   },
 
-  // Card
+  // Card: no box — a rounded photo tile with the text right under it
   card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 18,
-    overflow: "hidden",
+    marginBottom: 6,
   },
   cardPressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.99 }],
   },
   imageWrapper: {
     width: "100%",
-    aspectRatio: 16 / 10,
+    aspectRatio: 3 / 2,
+    borderRadius: 20,
+    overflow: "hidden",
+    backgroundColor: COLORS.surfacePressed,
   },
   image: {
     width: "100%",
     height: "100%",
   },
   imagePlaceholder: {
-    backgroundColor: COLORS.surfacePressed,
     alignItems: "center",
     justifyContent: "center",
   },
-  imageGradient: {
+  trendingBadge: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "55%",
+    top: 10,
+    left: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+    borderRadius: 12,
   },
-  title: {
+  trendingText: {
+    color: COLORS.onAccent,
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  ratingBadge: {
     position: "absolute",
-    left: 14,
-    right: 60,
-    bottom: 12,
-    color: COLORS.onImage,
-    fontSize: 22,
+    left: 10,
+    bottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+  },
+  ratingText: {
+    color: "#1C1A1F",
+    fontSize: 13,
     fontWeight: "800",
+  },
+  ratingCount: {
+    color: "#6E6C76",
+    fontSize: 12,
+    fontWeight: "600",
   },
   favoriteButton: {
     position: "absolute",
     top: 10,
     right: 10,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
     alignItems: "center",
     justifyContent: "center",
   },
   favoriteTouch: {
-    width: 46,
-    height: 46,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },
   info: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 6,
+    paddingHorizontal: 2,
+    paddingTop: 10,
+    gap: 3,
   },
-  infoRow: {
+  title: {
+    color: COLORS.text,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  typeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 5,
   },
-  infoText: {
-    flex: 1,
+  typeText: {
+    flexShrink: 1,
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  meta: {
     color: COLORS.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
   },
 
   // Empty / loading / error

@@ -2,15 +2,24 @@ import {
   HttpError,
   IMAGE_DOMAIN,
   COMPLETE_PROFILE_SQL,
+  MOCK_PRODUCTS,
   MUSIC_GENRES,
   NOTIFICATIONS_SQL,
   NOT_BLOCKED_SQL,
   PLACE_TYPES,
+  PLAN_FEATURES,
   ageFrom,
+  boostActiveSince,
+  boostInfo,
+  cleanEventMusic,
   cleanPhotoRatio,
   cleanPreferences,
   followStatus,
+  getPlan,
+  hasFeature,
   isBlockedEitherWay,
+  planLimits,
+  usedToday,
   notificationBinds,
   json,
   limitText,
@@ -18,8 +27,11 @@ import {
   parseStartsAt,
   upcomingCutoff,
   readJson,
+  requireFeature,
   requireUser,
+  tbilisiDay,
   toImageUrl,
+  venueLimits,
 } from "./shared.js";
 import {
   ChatRoom,
@@ -228,6 +240,11 @@ const MIN_AGE = 13; // the app is 13+ (Discover and chat will be 18+)
 
 // What people can report, and why (the app shows a translated label for each)
 const REPORT_REASONS = ["fake_account", "sexual_content", "other"];
+
+// Written venue reviews: long enough to say something real (characters).
+// Keep in sync with REVIEW_MIN / REVIEW_MAX in the app (components/ReviewSheet.js).
+const REVIEW_MIN = 200;
+const REVIEW_MAX = 2000;
 const REPORT_TARGETS = ["user", "post", "venue"];
 
 /** True if a user or venue already uses this username (any letter case). */
@@ -280,9 +297,15 @@ function toImageKey(value) {
   return value.startsWith(prefix) ? value.slice(prefix.length) : value;
 }
 
+/** 7 days ago in the posts table's date format ("YYYY-MM-DD HH:MM:SS", UTC). */
+const weekAgoSql = () => new Date(Date.now() - 7 * 86400000).toISOString().replace("T", " ").slice(0, 19);
+
 /**
  * Comma-separated string or array → array of trimmed, non-empty strings.
  */
+// Photos one post can have
+const POST_PHOTOS_MAX = 3;
+
 function splitList(value) {
   const items = Array.isArray(value) ? value : String(value ?? "").split(",");
   return items.map((item) => String(item).trim()).filter(Boolean);
@@ -842,8 +865,10 @@ export default {
           .first();
 
         const { ticket_ids, is_hidden, complete, music, venue_types, ...publicProfile } = profile;
+        const { plan: profilePlan } = await getPlan(env.DB, id);
         const result = {
           ...publicProfile,
+          is_plus: profilePlan === "plus", // Plus badge on the profile
           profile_photo: toImageUrl(profile.profile_photo),
           followers_count: counts.followers_count,
           following_count: counts.following_count,
@@ -1013,6 +1038,9 @@ export default {
             "DELETE FROM event_interests WHERE user_id = ? OR event_id IN (SELECT id FROM events WHERE venue_id = ?)",
           ).bind(userId, userId),
           env.DB.prepare(
+            "DELETE FROM event_music WHERE event_id IN (SELECT id FROM events WHERE venue_id = ?)",
+          ).bind(userId),
+          env.DB.prepare(
             "DELETE FROM venue_favorites WHERE user_id = ? OR venue_id = ?",
           ).bind(userId, userId),
           env.DB.prepare(
@@ -1029,6 +1057,12 @@ export default {
           env.DB.prepare(
             "DELETE FROM venue_ratings WHERE user_id = ? OR venue_id = ?",
           ).bind(userId, userId),
+          env.DB.prepare(
+            "DELETE FROM venue_reviews WHERE user_id = ? OR venue_id = ?",
+          ).bind(userId, userId),
+          env.DB.prepare("DELETE FROM subscriptions WHERE user_id = ?").bind(userId),
+          env.DB.prepare("DELETE FROM usage_log WHERE user_id = ?").bind(userId),
+          env.DB.prepare("DELETE FROM venue_boosts WHERE venue_id = ?").bind(userId),
           env.DB.prepare("DELETE FROM venue_types WHERE venue_id = ?").bind(
             userId,
           ),
@@ -1400,22 +1434,32 @@ export default {
           .all();
 
         const seen = me?.notifications_seen_at;
-        const items = results.map((row) => ({
-          type: row.type,
-          date: row.date,
-          post_id: row.post_id ?? undefined,
-          post_image: toImageUrl(row.post_image) || undefined,
-          user: {
-            id: row.user_id,
-            user_type: row.user_type,
-            username: row.username,
-            first_name: row.first_name,
-            profile_photo: toImageUrl(row.profile_photo),
-          },
-          is_following: !!row.is_following,
-          follow_status: followStatus(row.is_following, row.is_requested),
-          unread: !seen || row.date > seen,
-        }));
+        // Who liked your photo is a Plus feature: on Free, likes arrive without the person
+        const { plan } = await getPlan(env.DB, user.userId);
+        const showLikers = hasFeature(plan, "who_liked");
+        const items = results.map((row) => {
+          const hidden = row.type === "like" && !showLikers;
+          return {
+            type: row.type,
+            date: row.date,
+            post_id: row.post_id ?? undefined,
+            post_image: toImageUrl(row.post_image) || undefined,
+            // Free plan: the person behind a like is left out entirely (not just hidden in the app)
+            user: hidden
+              ? null
+              : {
+                  id: row.user_id,
+                  user_type: row.user_type,
+                  username: row.username,
+                  first_name: row.first_name,
+                  profile_photo: toImageUrl(row.profile_photo),
+                },
+            locked: hidden || undefined,
+            is_following: hidden ? undefined : !!row.is_following,
+            follow_status: hidden ? undefined : followStatus(row.is_following, row.is_requested),
+            unread: !seen || row.date > seen,
+          };
+        });
         return json({ items, unread: items.filter((item) => item.unread).length });
       }
 
@@ -1438,6 +1482,92 @@ export default {
         return json({ count: row.count });
       }
 
+      // GET /api/me/plan  – The account's plan and what it includes
+      // Answer: { plan: "free"|"plus", status, expires_at, product_id, source, features, mock_payments }
+      if (route("GET", /^\/api\/me\/plan$/)) {
+        requireUser(user);
+        const current = await getPlan(env.DB, user.userId);
+        const [connects, requests] = await Promise.all([
+          usedToday(env.DB, user.userId, "connect"),
+          usedToday(env.DB, user.userId, "chat_request"),
+        ]);
+        // Venue accounts: their Free / Pro limits, boosts and this week's posts
+        let venue;
+        if (user.userType === 2) {
+          const { n: postsThisWeek } = await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND create_date >= ?",
+          )
+            .bind(user.userId, weekAgoSql())
+            .first();
+          venue = {
+            limits: venueLimits(current.plan),
+            boosts: await boostInfo(env.DB, user.userId, current.plan),
+            posts_this_week: postsThisWeek,
+          };
+        }
+        return json({
+          ...current,
+          features: PLAN_FEATURES[current.plan] ?? PLAN_FEATURES.free,
+          limits: planLimits(current.plan),
+          used_today: { connects, chat_requests: requests },
+          venue,
+          mock_payments: env.MOCK_PAYMENTS === "1",
+        });
+      }
+
+      // POST /api/me/plan/mock-purchase  { product: "plus_monthly"|"plus_yearly" }
+      // TEST MODE ONLY (MOCK_PAYMENTS = "1"): pretends the store charged the card
+      // and gives Plus. To be replaced by RevenueCat + a webhook before launch.
+      if (route("POST", /^\/api\/me\/plan\/mock-purchase$/)) {
+        requireUser(user);
+        if (env.MOCK_PAYMENTS !== "1") return json({ error: "Not found" }, 404);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`);
+        const { product } = await readJson(request);
+        const item = MOCK_PRODUCTS[product];
+        if (!item) throw new HttpError(400, "Unknown product", "invalid_product");
+        // Plus is for people, Venue Pro for venues
+        if (item.userType !== user.userType) {
+          throw new HttpError(403, "Not for this kind of account", item.userType === 1 ? "users_only" : "venues_only");
+        }
+
+        // Buying again extends the current plan instead of starting over
+        const current = await getPlan(env.DB, user.userId);
+        const now = new Date();
+        const from = current.plan === item.plan ? new Date(current.expires_at) : now;
+        const expires = new Date(from.getTime() + item.days * 24 * 3600 * 1000);
+        await env.DB.prepare(
+          `INSERT INTO subscriptions (user_id, plan, status, product_id, source, transaction_id, started_at, expires_at, updated_at)
+           VALUES (?, ?, 'active', ?, 'mock', ?, ?, ?, ?)`,
+        )
+          .bind(user.userId, item.plan, product, `mock-${crypto.randomUUID()}`, now.toISOString(), expires.toISOString(), now.toISOString())
+          .run();
+        const next = await getPlan(env.DB, user.userId);
+        return json(
+          { ...next, features: PLAN_FEATURES[next.plan] ?? PLAN_FEATURES.free, limits: planLimits(next.plan) },
+          201,
+        );
+      }
+
+      // POST /api/me/plan/mock-cancel  – TEST MODE ONLY: back to Free right away
+      if (route("POST", /^\/api\/me\/plan\/mock-cancel$/)) {
+        requireUser(user);
+        if (env.MOCK_PAYMENTS !== "1") return json({ error: "Not found" }, 404);
+        await env.DB.prepare(
+          "UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND source = 'mock'",
+        )
+          .bind(new Date().toISOString(), user.userId)
+          .run();
+        return json({
+          plan: "free",
+          status: null,
+          expires_at: null,
+          product_id: null,
+          source: null,
+          features: PLAN_FEATURES.free,
+          limits: planLimits("free"),
+        });
+      }
+
       // PUT /api/notifications/seen  – Everything up to now counts as read
       if (route("PUT", /^\/api\/notifications\/seen$/)) {
         requireUser(user);
@@ -1455,18 +1585,21 @@ export default {
       if (route("GET", /^\/api\/venues$/)) {
         requireUser(user);
 
+        // Venues with a running boost (Venue Pro, 24 hours) come first, marked "Trending"
         const { results } = await env.DB.prepare(
           `SELECT v.id, v.title, v.address, v.open_hours, v.photo_ids, v.lat_long,
                   EXISTS (SELECT 1 FROM venue_favorites f
                           WHERE f.venue_id = v.id AND f.user_id = ?) AS is_favorite,
+                  EXISTS (SELECT 1 FROM venue_boosts b WHERE b.venue_id = v.id AND b.created_at > ?) AS boosted,
                   ${VENUE_EXTRAS_SQL}
            FROM venue_profile v
-           WHERE v.public_status = 1`,
+           WHERE v.public_status = 1
+           ORDER BY boosted DESC, v.id`,
         )
-          .bind(user.userId)
+          .bind(user.userId, boostActiveSince())
           .all();
 
-        return json(results.map(formatVenue));
+        return json(results.map((venue) => ({ ...formatVenue(venue), boosted: !!venue.boosted })));
       }
 
       // GET /api/venue/:id  – Venue profile (non-public venues only for the owner)
@@ -1518,6 +1651,75 @@ export default {
         return json(result);
       }
 
+      // GET /api/venue/me/stats  – Venue Pro: the full stats dashboard (own venue only)
+      if (route("GET", /^\/api\/venue\/me\/stats$/)) {
+        requireUser(user);
+        if (user.userType !== 2) throw new HttpError(403, "Venues only", "venues_only");
+        const { plan } = await getPlan(env.DB, user.userId);
+        if (!venueLimits(plan).stats_dashboard) throw new HttpError(403, "This is a Venue Pro feature", "pro_required");
+        const id = user.userId;
+        const dayAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+        const sqlAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().replace("T", " ").slice(0, 19);
+
+        const [totals, byDay, events] = await env.DB.batch([
+          env.DB.prepare(
+            `SELECT
+               (SELECT COUNT(*) FROM venue_views WHERE venue_id = ?) AS views_total,
+               (SELECT COUNT(*) FROM venue_views WHERE venue_id = ? AND day >= ?) AS views_30d,
+               (SELECT COUNT(*) FROM venue_views WHERE venue_id = ? AND day >= ?) AS views_7d,
+               (SELECT COUNT(DISTINCT viewer_id) FROM venue_views WHERE venue_id = ? AND day >= ?) AS visitors_30d,
+               (SELECT COUNT(*) FROM venue_favorites WHERE venue_id = ?) AS favorites,
+               (SELECT COUNT(*) FROM venue_favorites WHERE venue_id = ? AND create_date >= ?) AS favorites_30d,
+               (SELECT COUNT(*) FROM follows WHERE following_id = ?) AS followers,
+               (SELECT COUNT(*) FROM follows WHERE following_id = ? AND create_date >= ?) AS followers_30d,
+               (SELECT ROUND(AVG(rating), 1) FROM venue_ratings WHERE venue_id = ?) AS rating_avg,
+               (SELECT COUNT(*) FROM venue_ratings WHERE venue_id = ?) AS rating_count,
+               (SELECT COUNT(*) FROM venue_reviews WHERE venue_id = ?) AS reviews,
+               (SELECT COUNT(*) FROM posts WHERE user_id = ? AND create_date >= ?) AS posts_30d,
+               (SELECT COUNT(*) FROM post_likes l JOIN posts p ON p.id = l.post_id
+                 WHERE p.user_id = ? AND l.create_date >= ?) AS post_likes_30d`,
+          ).bind(
+            id, id, dayAgo(29), id, dayAgo(6), id, dayAgo(29),
+            id, id, sqlAgo(30), id, id, sqlAgo(30),
+            id, id, id, id, sqlAgo(30), id, sqlAgo(30),
+          ),
+          env.DB.prepare(
+            "SELECT day, COUNT(*) AS views FROM venue_views WHERE venue_id = ? AND day >= ? GROUP BY day ORDER BY day",
+          ).bind(id, dayAgo(29)),
+          env.DB.prepare(
+            `SELECT e.id, e.title, e.starts_at,
+                    (SELECT COUNT(*) FROM event_interests g WHERE g.event_id = e.id) AS going
+             FROM events e WHERE e.venue_id = ? ORDER BY e.starts_at DESC LIMIT 10`,
+          ).bind(id),
+        ]);
+
+        // Every one of the last 30 days, 0 where nobody looked
+        const counts = Object.fromEntries(byDay.results.map((row) => [row.day, row.views]));
+        const views_by_day = Array.from({ length: 30 }, (_, i) => {
+          const day = dayAgo(29 - i);
+          return { day, views: counts[day] ?? 0 };
+        });
+        return json({ ...totals.results[0], views_by_day, events: events.results });
+      }
+
+      // POST /api/venue/me/boost  – Venue Pro: list this venue first for 24 hours, as "Trending"
+      // (7 boosts a month; a new one only after the last has run out).
+      // Answer: { limit, used_this_month, left, active, active_until }
+      if (route("POST", /^\/api\/venue\/me\/boost$/)) {
+        requireUser(user);
+        if (user.userType !== 2) throw new HttpError(403, "Venues only", "venues_only");
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`);
+        const { plan } = await getPlan(env.DB, user.userId);
+        const info = await boostInfo(env.DB, user.userId, plan);
+        if (info.limit === 0) throw new HttpError(403, "This is a Venue Pro feature", "pro_required");
+        if (info.active) throw new HttpError(409, "A boost is already running", "already_boosted");
+        if (info.left === 0) throw new HttpError(403, "No boosts left this month", "no_boosts_left");
+        await env.DB.prepare("INSERT INTO venue_boosts (venue_id, day, created_at) VALUES (?, ?, ?)")
+          .bind(user.userId, tbilisiDay(), new Date().toISOString())
+          .run();
+        return json(await boostInfo(env.DB, user.userId, plan));
+      }
+
       // PUT /api/venue/:id  – Update own venue profile (venues only)
       if ((match = route("PUT", /^\/api\/venue\/([^/]+)$/))) {
         requireUser(user);
@@ -1538,6 +1740,18 @@ export default {
           const keys = splitList(body.photo_ids).map(toImageKey);
           if (!keys.every((key) => isKeyIn(key, venueImagePrefix(userId)))) {
             return json({ error: "Invalid photo_ids" }, 400);
+          }
+          // Gallery size by plan (Free 5, Pro 30). Only adding is blocked: a venue
+          // that has more (e.g. after Pro ended) keeps them and can still remove some.
+          const { plan } = await getPlan(env.DB, userId);
+          const limit = venueLimits(plan).photos;
+          if (keys.length > limit) {
+            const current = await env.DB.prepare("SELECT photo_ids FROM venue_profile WHERE id = ?").bind(userId).first();
+            if (keys.length > splitList(current?.photo_ids).length) {
+              const err = new HttpError(403, `Up to ${limit} photos on your plan`, "photo_limit");
+              err.extra = { limit };
+              throw err;
+            }
           }
           updates.push("photo_ids = ?");
           values.push(keys.join(","));
@@ -1707,6 +1921,79 @@ export default {
         });
       }
 
+      // GET /api/venues/:id/reviews  – Written reviews, newest first, each with the
+      // writer's star rating (if they rated). People blocked either way are left out.
+      if ((match = route("GET", /^\/api\/venues\/([^/]+)\/reviews$/))) {
+        requireUser(user);
+        const venueId = parseId(match[1]);
+        const { results } = await env.DB.prepare(
+          `SELECT rv.id, rv.body, rv.create_date, rv.update_date,
+                  up.id AS user_id, up.username, up.first_name, up.profile_photo,
+                  (SELECT r.rating FROM venue_ratings r
+                   WHERE r.venue_id = rv.venue_id AND r.user_id = rv.user_id) AS rating
+           FROM venue_reviews rv
+           JOIN user_profile up ON up.id = rv.user_id
+           WHERE rv.venue_id = ?
+             AND ${NOT_BLOCKED_SQL("rv.user_id")}
+           ORDER BY rv.update_date DESC, rv.id DESC
+           LIMIT 200`,
+        )
+          .bind(venueId, user.userId, user.userId)
+          .all();
+        return json(
+          results.map(({ user_id, username, first_name, profile_photo, ...review }) => ({
+            ...review,
+            user: { id: user_id, username, first_name, profile_photo: toImageUrl(profile_photo) },
+            is_mine: user_id === user.userId,
+          })),
+        );
+      }
+
+      // PUT /api/venues/:id/review  { body }  – Write or edit your review (one per venue).
+      // People only, with a complete profile; REVIEW_MIN–REVIEW_MAX characters.
+      // DELETE /api/venues/:id/review  – Remove your review
+      if ((match = toggleRoute(/^\/api\/venues\/([^/]+)\/review$/))) {
+        requireUser(user);
+        if (user.userType !== 1) throw new HttpError(403, "Only people can write reviews", "users_only");
+        const venueId = parseId(match[1]);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`);
+
+        // Writing / editing is a Plus feature; anyone can still delete their own review
+        if (method === "PUT") await requireFeature(env.DB, user.userId, "write_review");
+
+        if (method === "DELETE") {
+          await env.DB.prepare("DELETE FROM venue_reviews WHERE user_id = ? AND venue_id = ?")
+            .bind(user.userId, venueId)
+            .run();
+          return json({ success: true });
+        }
+
+        const venue = await env.DB.prepare("SELECT id FROM venue_profile WHERE id = ? AND public_status = 1")
+          .bind(venueId)
+          .first();
+        if (!venue) return json({ error: "Venue not found" }, 404);
+        const author = await env.DB.prepare(
+          `SELECT ${COMPLETE_PROFILE_SQL("user_profile")} AS complete FROM user_profile WHERE id = ?`,
+        )
+          .bind(user.userId)
+          .first();
+        if (!author?.complete) throw new HttpError(403, "Complete your profile first", "profile_incomplete");
+
+        const { body } = await readJson(request);
+        const text = limitText(typeof body === "string" ? body.trim() : "", REVIEW_MAX, "body");
+        if (text.length < REVIEW_MIN) {
+          throw new HttpError(400, `A review needs at least ${REVIEW_MIN} characters`, "review_too_short");
+        }
+        await env.DB.prepare(
+          `INSERT INTO venue_reviews (user_id, venue_id, body) VALUES (?, ?, ?)
+           ON CONFLICT (user_id, venue_id)
+           DO UPDATE SET body = excluded.body, update_date = CURRENT_TIMESTAMP`,
+        )
+          .bind(user.userId, venueId, text)
+          .run();
+        return json({ success: true });
+      }
+
       // ════════════════════════════════════════════
       // EVENT ROUTES
       // ════════════════════════════════════════════
@@ -1717,7 +2004,9 @@ export default {
         SELECT e.*,
                EXISTS (SELECT 1 FROM event_interests i
                        WHERE i.event_id = e.id AND i.user_id = ?) AS is_interested,
-               (SELECT COUNT(*) FROM event_interests g WHERE g.event_id = e.id) AS going_count
+               (SELECT COUNT(*) FROM event_interests g WHERE g.event_id = e.id) AS going_count,
+               (SELECT GROUP_CONCAT(m.genre) FROM event_music m WHERE m.event_id = e.id) AS music,
+               (SELECT GROUP_CONCAT(t.type) FROM venue_types t WHERE t.venue_id = e.venue_id) AS venue_types
         FROM events e
         JOIN venue_profile v ON v.id = e.venue_id
         WHERE (v.public_status = 1 OR v.id = ?)`;
@@ -1726,6 +2015,8 @@ export default {
         ...event,
         photo_id: toImageUrl(event.photo_id),
         is_interested: !!event.is_interested,
+        music: splitList(event.music), // the event's music styles
+        venue_types: splitList(event.venue_types), // the hosting venue's types
       });
 
       // GET /api/events  – Upcoming events, soonest first
@@ -1779,6 +2070,7 @@ export default {
         limitText(title, 100, "title");
         limitText(about, 2000, "about");
         const startsAt = parseStartsAt(body.starts_at);
+        const music = cleanEventMusic(body.music);
 
         // Venue can only create events for itself
         if (parseInt(venue_id) !== user.userId) {
@@ -1810,6 +2102,11 @@ export default {
           .run();
 
         const eventId = result.meta.last_row_id;
+        await env.DB.batch(
+          music.map((genre) =>
+            env.DB.prepare("INSERT INTO event_music (event_id, genre) VALUES (?, ?)").bind(eventId, genre),
+          ),
+        );
         let newPhotoId = photo_id;
 
         // Move the image from the temp folder to the event's own folder
@@ -1887,8 +2184,10 @@ export default {
           updates.push("photo_id = ?");
           values.push(photo_id);
         }
+        // Music replaces the event's current styles
+        const music = "music" in body ? cleanEventMusic(body.music) : null;
 
-        if (updates.length === 0)
+        if (updates.length === 0 && !music)
           return json({ error: "No fields to update" }, 400);
 
         values.push(new Date().toISOString(), id);
@@ -1922,14 +2221,24 @@ export default {
           await env.R2.delete(event.old_photo_id);
         }
 
+        // update_date is set either way, so a music-only change still counts as an update
         const result = await env.DB.prepare(
-          `UPDATE events SET ${updates.join(", ")}, update_date = ? WHERE id = ?`,
+          `UPDATE events SET ${[...updates, ""].join(", ")}update_date = ? WHERE id = ?`,
         )
           .bind(...values)
           .run();
 
         if (result.meta.changes === 0)
           return json({ error: "Failed to update event" }, 500);
+
+        if (music) {
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM event_music WHERE event_id = ?").bind(id),
+            ...music.map((genre) =>
+              env.DB.prepare("INSERT INTO event_music (event_id, genre) VALUES (?, ?)").bind(id, genre),
+            ),
+          ]);
+        }
 
         return json({ success: true, message: "Event updated" });
       }
@@ -1962,6 +2271,7 @@ export default {
           env.DB.prepare("DELETE FROM event_interests WHERE event_id = ?").bind(
             eventId,
           ),
+          env.DB.prepare("DELETE FROM event_music WHERE event_id = ?").bind(eventId),
           env.DB.prepare("DELETE FROM events WHERE id = ?").bind(eventId),
         ]);
 
@@ -1973,10 +2283,16 @@ export default {
       // ════════════════════════════════════════════
 
       // GET /api/posts  – List posts, newest first (?user_id= for one person's posts)
+      // Pages: ?limit=10 gives the newest 10, then &before=<last post id> the next 10.
+      // Without limit: all of them (used for one person's posts).
       if (route("GET", /^\/api\/posts$/)) {
         requireUser(user);
         const userIdParam = searchParams.get("user_id");
         const authorId = userIdParam ? parseId(userIdParam) : null;
+        const limitParam = searchParams.get("limit");
+        const limit = limitParam ? Math.min(50, Math.max(1, parseInt(limitParam, 10) || 10)) : -1; // -1 = no limit
+        const beforeParam = searchParams.get("before");
+        const before = beforeParam ? parseId(beforeParam) : null;
 
         const { results } = await env.DB.prepare(
           `
@@ -1987,6 +2303,7 @@ export default {
             up.username,
             up.profile_photo AS user_image,
             p.photo_id AS post_image,
+            p.photo_ids,
             p.photo_ratio,
             p.post_text AS caption,
             p.location_tag,
@@ -1997,18 +2314,22 @@ export default {
           FROM posts p
           LEFT JOIN user_profile up ON p.user_id = up.id
           WHERE (? IS NULL OR p.user_id = ?)
+            AND (? IS NULL OR p.id < ?)
             AND ${NOT_BLOCKED_SQL("p.user_id")}
             AND (p.user_id IN (SELECT id FROM venue_profile) OR ${COMPLETE_PROFILE_SQL("up")})
-          ORDER BY p.create_date DESC
+          ORDER BY p.id DESC
+          LIMIT ?
         `,
         )
-          .bind(user.userId, authorId, authorId, user.userId, user.userId)
+          .bind(user.userId, authorId, authorId, before, before, user.userId, user.userId, limit)
           .all();
 
         return json(
-          results.map((post) => ({
+          results.map(({ photo_ids, ...post }) => ({
             ...post,
             post_image: toImageUrl(post.post_image),
+            // All the post's photos in order (older posts have just the one)
+            post_images: (photo_ids ? splitList(photo_ids) : [post.post_image]).filter(Boolean).map(toImageUrl),
             user_image:
               toImageUrl(post.user_image) ||
               "https://picsum.photos/50/50?random=" + post.user_id, // fallback avatar
@@ -2024,12 +2345,18 @@ export default {
 
         const body = await readJson(request);
         const { user_id, post_text, location_tag } = body;
-        const photo_id = toImageKey(body.photo_id);
+        // photo_ids: 1–3 photos in order (photo_id alone still works: one photo)
+        const rawPhotos = Array.isArray(body.photo_ids) ? body.photo_ids : body.photo_id ? [body.photo_id] : [];
+        if (rawPhotos.length > POST_PHOTOS_MAX) {
+          throw new HttpError(400, `Up to ${POST_PHOTOS_MAX} photos per post`, "too_many_photos");
+        }
+        const photoKeys = [...new Set(rawPhotos.map(toImageKey).filter(Boolean))];
+        const photo_id = photoKeys[0];
         const photo_ratio = cleanPhotoRatio(body.photo_ratio);
 
         if (!user_id || !photo_id) {
           return json(
-            { error: "Missing required fields: user_id and photo_id" },
+            { error: "Missing required fields: user_id and photo_ids" },
             400,
           );
         }
@@ -2044,6 +2371,22 @@ export default {
           );
         }
 
+        // Venues: posts per week by plan (Free 3 in the last 7 days, Pro unlimited)
+        if (user.userType === 2) {
+          const { plan } = await getPlan(env.DB, parsedUserId);
+          const limit = venueLimits(plan).posts_per_week;
+          if (limit != null) {
+            const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND create_date >= ?")
+              .bind(parsedUserId, weekAgoSql())
+              .first();
+            if (n >= limit) {
+              const err = new HttpError(403, `Up to ${limit} posts a week on your plan`, "weekly_post_limit");
+              err.extra = { limit };
+              throw err;
+            }
+          }
+        }
+
         // Personal accounts need photo, names and username before posting
         if (user.userType === 1) {
           const author = await env.DB.prepare(
@@ -2056,9 +2399,9 @@ export default {
           }
         }
 
-        // The photo must be one of the user's own uploads
-        if (!isKeyIn(photo_id, userImagePrefix(parsedUserId))) {
-          return json({ error: "Invalid photo_id" }, 400);
+        // Every photo must be one of the user's own uploads
+        if (!photoKeys.every((key) => isKeyIn(key, userImagePrefix(parsedUserId)))) {
+          return json({ error: "Invalid photo_ids" }, 400);
         }
 
         // Make sure the user exists
@@ -2072,13 +2415,14 @@ export default {
           return json({ error: "Invalid user_id: User not found" }, 400);
 
         const result = await env.DB.prepare(
-          "INSERT INTO posts (user_id, post_text, location_tag, photo_id, photo_ratio) VALUES (?, ?, ?, ?, ?)",
+          "INSERT INTO posts (user_id, post_text, location_tag, photo_id, photo_ids, photo_ratio) VALUES (?, ?, ?, ?, ?, ?)",
         )
           .bind(
             parsedUserId,
             limitText(post_text || "", 2200, "post_text"),
             limitText(location_tag || "", 100, "location_tag"),
             photo_id,
+            photoKeys.join(","),
             photo_ratio,
           )
           .run();
@@ -2122,7 +2466,7 @@ export default {
         const postId = parseId(match[1]);
 
         const post = await env.DB.prepare(
-          "SELECT user_id, photo_id FROM posts WHERE id = ?",
+          "SELECT user_id, photo_id, photo_ids FROM posts WHERE id = ?",
         )
           .bind(postId)
           .first();
@@ -2137,10 +2481,11 @@ export default {
           );
         }
 
-        // Delete associated image (only if it is in the author's own folder)
-        if (isKeyIn(post.photo_id, userImagePrefix(user.userId))) {
-          await env.R2.delete(post.photo_id);
-        }
+        // Delete the post's images (only those in the author's own folder)
+        const keys = (post.photo_ids ? splitList(post.photo_ids) : [post.photo_id]).filter((key) =>
+          isKeyIn(key, userImagePrefix(user.userId)),
+        );
+        if (keys.length > 0) await env.R2.delete(keys);
 
         await env.DB.batch([
           env.DB.prepare("DELETE FROM post_likes WHERE post_id = ?").bind(
@@ -2203,7 +2548,7 @@ export default {
     } catch (err) {
       if (err instanceof HttpError) {
         return json(
-          err.code ? { error: err.message, code: err.code } : { error: err.message },
+          err.code ? { error: err.message, code: err.code, ...err.extra } : { error: err.message },
           err.status,
         );
       }

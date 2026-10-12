@@ -9,16 +9,14 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import PreferencePicker from "../../../components/PreferencePicker";
 import { API_URL, api, getSession } from "../../../lib/api";
 import { MIN_PREFERENCES, MUSIC_GENRES, PLACE_TYPES, musicLabel, placeLabel } from "../../../lib/preferences";
@@ -342,15 +340,13 @@ export default function EditProfile() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-    >
-      <ScrollView
+    <View style={styles.container}>
+      {/* Scrolls the field being typed in to just above the keyboard */}
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        bottomOffset={24}
       >
         {/* Photo */}
         <Pressable
@@ -453,7 +449,7 @@ export default function EditProfile() {
           selected={form.venue_types}
           onChange={(venue_types) => setForm((prev) => ({ ...prev, venue_types }))}
         />
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Photo options */}
       <Modal
@@ -488,7 +484,7 @@ export default function EditProfile() {
           </Animated.View>
         </Pressable>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

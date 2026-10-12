@@ -18,11 +18,13 @@ import {
 import CompleteProfileNotice, { missingProfileFields } from "../../../components/CompleteProfileNotice";
 import FavoriteStar from "../../../components/FavoriteStar";
 import InterestCheck from "../../../components/InterestCheck";
+import PlusBadge from "../../../components/PlusBadge";
 import SwipeableTabContent from "../../../components/SwipeableTabContent";
 import TasteStrip from "../../../components/TasteStrip";
 import { api, getSession } from "../../../lib/api";
 import { eventStart, formatEventTime } from "../../../lib/format";
 import { translate, useI18n } from "../../../lib/i18n";
+import { usePlan } from "../../../lib/plan";
 import { favorites, interests } from "../../../lib/toggles";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 
@@ -190,6 +192,7 @@ function ItemCard({ item, icon, onPress, toggle }) {
 // ── Screen ───────────────────────────────────────
 
 export default function Profile() {
+  const plan = usePlan();
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
@@ -573,7 +576,10 @@ export default function Profile() {
           </View>
         </View>
 
-        <Text style={styles.name}>{user.name}</Text>
+        <View style={styles.nameRow}>
+          <Text style={styles.name}>{user.name}</Text>
+          {plan.isPlus && <PlusBadge />}
+        </View>
         {!!user.bio && <Text style={styles.bio}>{user.bio}</Text>}
         <TasteStrip music={user.music} places={user.places} />
 
@@ -721,11 +727,16 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 13,
     marginTop: 2,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+  },
   name: {
     color: COLORS.text,
     fontSize: 15,
     fontWeight: "600",
-    marginTop: 12,
   },
   bio: {
     color: COLORS.text,

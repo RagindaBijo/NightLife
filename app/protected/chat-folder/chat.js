@@ -2,7 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -17,7 +17,8 @@ import { api, getSession } from "../../../lib/api";
 import { formatClock, formatTimeLeft } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
-import { refreshUnread } from "../../../lib/unread";
+import { refreshUnread, subscribeInbox } from "../../../lib/unread";
+import { usePlan } from "../../../lib/plan";
 
 const URGENT_MS = 3 * 3600 * 1000; // last 3 hours: the timer turns pink
 
@@ -65,6 +66,7 @@ function ChatList() {
   const { colors: COLORS, gradients: GRADIENTS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
+  const plan = usePlan();
   const router = useRouter();
   const [data, setData] = useState(null); // { chats, requests, me }
   const [error, setError] = useState(null);
@@ -83,12 +85,14 @@ function ChatList() {
     [t],
   );
 
-  // New messages and requests show up whenever the tab is opened
+  // New messages and requests show up whenever the tab is opened…
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
+  // …and instantly while it's open (the server signals every change)
+  useEffect(() => subscribeInbox(load), [load]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -121,7 +125,7 @@ function ChatList() {
       </View>
       <View style={styles.hintRow}>
         <MaterialIcons name="hourglass-bottom" size={14} color={COLORS.accentPink} />
-        <Text style={styles.subtitle}>{t("chat.disappearHint", { count: 24 })}</Text>
+        <Text style={styles.subtitle}>{t("chat.disappearHint", { count: plan.limits?.chat_hours ?? 24 })}</Text>
       </View>
     </View>
   );
@@ -170,7 +174,9 @@ function ChatList() {
                 <Text style={styles.freshName} numberOfLines={1}>
                   {chat.first_name || chat.username}
                 </Text>
-                <Text style={styles.freshTime}>{formatTimeLeft(chat.expires_at, data.loadedAt)}</Text>
+                <Text style={styles.freshTime}>
+                  {chat.kept ? t("chat.kept") : formatTimeLeft(chat.expires_at, data.loadedAt)}
+                </Text>
               </Pressable>
             ))}
           </ScrollView>
@@ -240,21 +246,28 @@ function ChatList() {
                   </View>
                 )}
               </View>
-              {/* Time left in this chat */}
-              <View style={styles.timerRow}>
-                <View style={styles.timerTrack}>
-                  <View
-                    style={[
-                      styles.timerFill,
-                      urgent && styles.timerUrgent,
-                      { width: `${total > 0 ? Math.max(3, (left / total) * 100) : 0}%` },
-                    ]}
-                  />
+              {/* Time left in this chat (a kept chat doesn't expire) */}
+              {item.kept ? (
+                <View style={styles.timerRow}>
+                  <MaterialIcons name="push-pin" size={13} color={COLORS.accent} />
+                  <Text style={[styles.timerText, styles.keptText]}>{t("chat.kept")}</Text>
                 </View>
-                <Text style={[styles.timerText, urgent && styles.timerTextUrgent]}>
-                  {formatTimeLeft(item.expires_at, data.loadedAt)}
-                </Text>
-              </View>
+              ) : (
+                <View style={styles.timerRow}>
+                  <View style={styles.timerTrack}>
+                    <View
+                      style={[
+                        styles.timerFill,
+                        urgent && styles.timerUrgent,
+                        { width: `${total > 0 ? Math.max(3, (left / total) * 100) : 0}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.timerText, urgent && styles.timerTextUrgent]}>
+                    {formatTimeLeft(item.expires_at, data.loadedAt)}
+                  </Text>
+                </View>
+              )}
             </View>
           </Pressable>
         );
@@ -408,10 +421,10 @@ const useStyles = makeStyles((COLORS) => ({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentPink,
+    backgroundColor: COLORS.accent,
   },
   badgeText: {
-    color: "#FFFFFF",
+    color: COLORS.onAccent,
     fontSize: 12,
     fontWeight: "800",
   },
@@ -443,6 +456,10 @@ const useStyles = makeStyles((COLORS) => ({
   },
   timerTextUrgent: {
     color: COLORS.accentPink,
+  },
+  keptText: {
+    color: COLORS.accent,
+    fontWeight: "700",
   },
   centered: {
     flex: 1,

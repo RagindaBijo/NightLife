@@ -8,13 +8,23 @@ import { makeStyles, useTheme } from "../lib/theme-context";
  * Pick-several chips with a counter, e.g. music styles or kinds of places.
  *   options: [{ key, icon }], label(key) → text
  *   selected: array of keys, onChange(nextKeys)
+ *   min / max: how many to pick (default: people's preferences, 3–10)
  */
-export default function PreferencePicker({ title, hint, options, label, selected, onChange }) {
+export default function PreferencePicker({
+  title,
+  hint,
+  options,
+  label,
+  selected,
+  onChange,
+  min = MIN_PREFERENCES,
+  max = MAX_PREFERENCES,
+}) {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
-  const enough = selected.length >= MIN_PREFERENCES;
-  const full = selected.length >= MAX_PREFERENCES;
+  const enough = selected.length >= min;
+  const full = selected.length >= max;
 
   const toggle = (key) =>
     onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key]);
@@ -25,7 +35,7 @@ export default function PreferencePicker({ title, hint, options, label, selected
         <Text style={styles.title}>{title}</Text>
         <View style={[styles.counter, enough && styles.counterDone]}>
           <Text style={[styles.counterText, enough && styles.counterTextDone]}>
-            {t("preferences.counter", { count: selected.length, min: MIN_PREFERENCES })}
+            {t("preferences.counter", { count: selected.length, min })}
           </Text>
         </View>
       </View>

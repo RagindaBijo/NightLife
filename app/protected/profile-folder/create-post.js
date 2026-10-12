@@ -7,8 +7,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,13 +14,16 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import CompleteProfileNotice, { missingProfileFields } from "../../../components/CompleteProfileNotice";
+import PhotoCarousel from "../../../components/PhotoCarousel";
 import { api, getSession } from "../../../lib/api";
 import { translate, useI18n } from "../../../lib/i18n";
-import { assetRatio } from "../../../lib/postShape";
+import { postAssetsRatio } from "../../../lib/postShape";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 
 const MAX_SUGGESTIONS = 5;
+const MAX_PHOTOS = 3; // same as POST_PHOTOS_MAX in api/src/index.js
 
 export default function CreatePost() {
   const { colors: COLORS } = useTheme();
@@ -30,7 +31,7 @@ export default function CreatePost() {
   const styles = useStyles();
   const router = useRouter();
   const scrollRef = useRef(null);
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [images, setImages] = useState([]); // picked photos (ImagePicker assets), in order
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
   const [selectedVenue, setSelectedVenue] = useState(null); // venue picked from suggestions
@@ -39,12 +40,22 @@ export default function CreatePost() {
   const [captionFocused, setCaptionFocused] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [missing, setMissing] = useState([]); // required profile fields still empty
+  const [ownVenue, setOwnVenue] = useState(false); // venue account: tag is its own venue, fixed
 
-  // Posting needs a complete profile (photo, names, username)
+  // People: posting needs a complete profile (photo, names, username).
+  // Venues: their posts are always tagged with their own venue.
   useEffect(() => {
     getSession()
-      .then((session) => api(`/api/user/${session.userId}`))
-      .then((profile) => {
+      .then(async (session) => {
+        if (session.userType === "2") {
+          const own = await api(`/api/venue/${session.userId}`);
+          const title = own.title || translate("venue.fallbackTitle");
+          setOwnVenue(true);
+          setSelectedVenue({ id: String(own.id), title });
+          setLocation(title);
+          return;
+        }
+        const profile = await api(`/api/user/${session.userId}`);
         if (profile.profile_complete === false) setMissing(missingProfileFields(profile));
       })
       .catch(() => {}); // the server checks again when posting
@@ -99,21 +110,28 @@ export default function CreatePost() {
     setLocation("");
   };
 
-  // The system photo picker needs no permission: the app only gets the photo the user picks
-  const pickImage = async () => {
+  // The system photo picker needs no permission: the app only gets the photos the user picks
+  const pickImages = async () => {
+    const room = MAX_PHOTOS - images.length;
+    if (room <= 0) return;
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: false,
+      allowsMultipleSelection: true,
+      selectionLimit: room,
+      orderedSelection: true,
       quality: 1,
     });
 
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      setSelectedImage(result.assets[0]);
+    if (!result.canceled && result.assets?.length > 0) {
+      setImages((prev) => [...prev, ...result.assets].slice(0, MAX_PHOTOS));
     }
   };
 
+  const removeImage = (index) => setImages((prev) => prev.filter((_, i) => i !== index));
+
   const createPost = async () => {
-    if (!selectedImage) {
+    if (images.length === 0) {
       Alert.alert(t("createPost.addPhoto"), t("createPost.photoRequired"));
       return;
     }
@@ -126,24 +144,24 @@ export default function CreatePost() {
         return;
       }
 
-      // Upload image to Cloudflare R2 via /api/upload-image
-      const formData = new FormData();
-      formData.append("file", new File(selectedImage.uri));
+      // Upload the photos to Cloudflare R2 via /api/upload-image, in order
+      const keys = [];
+      for (const image of images) {
+        const formData = new FormData();
+        formData.append("file", new File(image.uri));
+        const { key } = await api("/api/upload-image", { method: "POST", body: formData });
+        keys.push(key);
+      }
 
-      const { key } = await api("/api/upload-image", {
-        method: "POST",
-        body: formData,
-      });
-
-      // Create post and save photo_id in posts table
+      // Create the post; the first photo sets its shape
       await api("/api/posts", {
         method: "POST",
         body: {
           user_id: parseInt(session.userId), // Send as integer to match backend expectation
           post_text: caption.trim(),
           location_tag: location.trim(),
-          photo_id: key,
-          photo_ratio: assetRatio(selectedImage),
+          photo_ids: keys,
+          photo_ratio: postAssetsRatio(images),
         },
       });
 
@@ -153,6 +171,11 @@ export default function CreatePost() {
       console.error("Create Post Error:", error.message);
       if (error.code === "profile_incomplete") {
         setMissing(["photo", "firstName", "lastName", "username", "music", "places"]);
+        return;
+      }
+      // Free venues: 3 posts a week; Venue Pro has no limit
+      if (error.code === "weekly_post_limit") {
+        router.push("/paywall?feature=venue_posts");
         return;
       }
       Alert.alert(
@@ -169,54 +192,70 @@ export default function CreatePost() {
   if (missing.length > 0) return <CompleteProfileNotice missing={missing} />;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-    >
+    // The Share button stays on top of the keyboard (automaticOffset: measures the
+    // screen's real position, below the header)
+    <KeyboardAvoidingView style={styles.container} behavior="padding" automaticOffset>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Photo */}
-        <Pressable
-          onPress={pickImage}
-          disabled={uploading}
-          style={({ pressed }) => [
-            styles.photoBox,
-            // The preview has the same shape the post will have
-            selectedImage && { aspectRatio: assetRatio(selectedImage) },
-            !selectedImage && styles.photoBoxEmpty,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={selectedImage ? t("createPost.changePhoto") : t("createPost.selectPhoto")}
-        >
-          {selectedImage ? (
-            <>
-              <Image
-                source={{ uri: selectedImage.uri }}
-                style={styles.photo}
-                contentFit="cover"
-                transition={200}
-              />
-              <View style={styles.changePhotoChip}>
-                <MaterialIcons name="photo-library" size={16} color={COLORS.onImage} />
-                <Text style={styles.changePhotoText}>{t("createPost.change")}</Text>
-              </View>
-            </>
-          ) : (
+        {/* Photos: swipe through them; the first one sets the post's shape */}
+        {images.length > 0 ? (
+          <>
+            <View style={[styles.photoBox, { aspectRatio: postAssetsRatio(images) }]}>
+              <PhotoCarousel images={images.map((image) => image.uri)} />
+            </View>
+            <View style={styles.thumbs}>
+              {images.map((image, index) => (
+                <View key={`${index}-${image.uri}`} style={styles.thumb}>
+                  <Image source={{ uri: image.uri }} style={styles.photo} contentFit="cover" />
+                  <Pressable
+                    onPress={() => removeImage(index)}
+                    disabled={uploading}
+                    hitSlop={8}
+                    style={styles.thumbRemove}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("createPost.removePhoto")}
+                  >
+                    <MaterialIcons name="close" size={14} color={COLORS.onImage} />
+                  </Pressable>
+                </View>
+              ))}
+              {images.length < MAX_PHOTOS && (
+                <Pressable
+                  onPress={pickImages}
+                  disabled={uploading}
+                  style={({ pressed }) => [styles.thumb, styles.thumbAdd, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("createPost.addMorePhotos")}
+                >
+                  <MaterialIcons name="add-photo-alternate" size={24} color={COLORS.accent} />
+                </Pressable>
+              )}
+              <Text style={styles.thumbsHint}>
+                {t("createPost.photoCount", { count: images.length, max: MAX_PHOTOS })}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Pressable
+            onPress={pickImages}
+            disabled={uploading}
+            style={({ pressed }) => [styles.photoBox, styles.photoBoxEmpty, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t("createPost.selectPhoto")}
+          >
             <View style={styles.photoPrompt}>
               <View style={styles.photoIconCircle}>
                 <MaterialIcons name="add-photo-alternate" size={36} color={COLORS.accent} />
               </View>
               <Text style={styles.photoPromptTitle}>{t("createPost.addPhoto")}</Text>
-              <Text style={styles.photoPromptText}>{t("createPost.tapToChoose")}</Text>
+              <Text style={styles.photoPromptText}>{t("createPost.tapToChoose", { max: MAX_PHOTOS })}</Text>
             </View>
-          )}
-        </Pressable>
+          </Pressable>
+        )}
 
         {/* Caption */}
         <View style={[styles.field, captionFocused && styles.fieldFocused]}>
@@ -254,6 +293,7 @@ export default function CreatePost() {
             placeholderTextColor={COLORS.placeholder}
             selectionColor={COLORS.accent}
             value={location}
+            editable={!ownVenue}
             onChangeText={handleLocationChange}
             onFocus={() => {
               setLocationFocused(true);
@@ -264,7 +304,7 @@ export default function CreatePost() {
             autoCorrect={false}
             returnKeyType="done"
           />
-          {!!location && (
+          {!!location && !ownVenue && (
             <Pressable
               onPress={clearLocation}
               hitSlop={10}
@@ -321,10 +361,10 @@ export default function CreatePost() {
       <View style={styles.footer}>
         <Pressable
           onPress={createPost}
-          disabled={uploading || !selectedImage}
+          disabled={uploading || images.length === 0}
           style={({ pressed }) => [
             styles.shareButton,
-            (uploading || !selectedImage) && styles.shareButtonDisabled,
+            (uploading || images.length === 0) && styles.shareButtonDisabled,
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
@@ -380,7 +420,7 @@ const useStyles = makeStyles((COLORS) => ({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "rgba(167, 139, 250, 0.12)",
+    backgroundColor: "rgba(255, 61, 129, 0.12)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -395,22 +435,43 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 14,
     marginTop: 4,
   },
-  changePhotoChip: {
-    position: "absolute",
-    right: 12,
-    bottom: 12,
+  thumbs: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    borderRadius: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    gap: 10,
+    marginTop: -6,
+    marginBottom: 16,
   },
-  changePhotoText: {
-    color: COLORS.onImage,
+  thumb: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: COLORS.surface,
+  },
+  thumbAdd: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: COLORS.border,
+  },
+  thumbRemove: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+  },
+  thumbsHint: {
+    flex: 1,
+    textAlign: "right",
+    color: COLORS.textSecondary,
     fontSize: 13,
-    fontWeight: "600",
   },
 
   // Fields

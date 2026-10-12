@@ -15,6 +15,7 @@ import {
 import FavoriteStar from "../../../../components/FavoriteStar";
 import ImageGallery from "../../../../components/ImageGallery";
 import SegmentedTabs from "../../../../components/SegmentedTabs";
+import VenueReviews from "../../../../components/VenueReviews";
 import { api, getSession } from "../../../../lib/api";
 import { eventStart, formatEventTime } from "../../../../lib/format";
 import { favorites } from "../../../../lib/toggles";
@@ -26,6 +27,8 @@ const SECTIONS = [
   { key: "status", labelKey: "venue.status" },
   { key: "events", labelKey: "venue.events" },
   { key: "about", labelKey: "venue.about" },
+  { key: "reviews", labelKey: "venue.reviews" },
+  { key: "posts", labelKey: "venue.posts" },
 ];
 
 function RatingStars({ value, onRate, disabled }) {
@@ -81,6 +84,7 @@ export default function VenueDetail() {
   const [error, setError] = useState(null);
   const [events, setEvents] = useState(null);
   const [eventsError, setEventsError] = useState(null);
+  const [posts, setPosts] = useState(null); // the venue's posts, loaded when the tab opens
   const [userType, setUserType] = useState(null);
   const [section, setSection] = useState("status");
   const [gallery, setGallery] = useState({ visible: false, index: 0 });
@@ -152,6 +156,18 @@ export default function VenueDetail() {
     fetchVenue();
     fetchEvents();
   }, [fetchVenue, fetchEvents]);
+
+  // Posts load the first time their tab is opened
+  useEffect(() => {
+    if (section !== "posts" || posts) return;
+    api(`/api/posts?user_id=${encodeURIComponent(id)}`).then(
+      (data) => setPosts(data.map((post) => ({ id: String(post.id), image: post.post_image, count: post.post_images?.length ?? 1 }))),
+      (err) => {
+        console.error("Error fetching posts:", err.message);
+        setPosts([]);
+      },
+    );
+  }, [section, posts, id]);
 
   // Tap a star to rate; tap your current rating again to remove it
   const rateVenue = async (star) => {
@@ -242,6 +258,44 @@ export default function VenueDetail() {
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>{t("venue.about")}</Text>
           <Text style={styles.sectionText}>{venue.about}</Text>
+        </View>
+      );
+    }
+
+    if (section === "reviews") {
+      return <VenueReviews venueId={venue.id} canWrite={userType === "1"} />;
+    }
+
+    if (section === "posts") {
+      if (!posts) return <ActivityIndicator color={COLORS.accent} style={styles.sectionLoader} />;
+      if (posts.length === 0) {
+        return (
+          <View style={[styles.sectionCard, styles.sectionCardCentered]}>
+            <MaterialIcons name="photo-camera" size={36} color={COLORS.textSecondary} />
+            <Text style={styles.sectionTitle}>{t("venue.noPosts")}</Text>
+          </View>
+        );
+      }
+      return (
+        <View style={styles.postGrid}>
+          {posts.map((post, index) => (
+            <Pressable
+              key={post.id}
+              onPress={() =>
+                router.push({ pathname: "/user/posts", params: { userId: String(venue.id), postId: post.id } })
+              }
+              style={({ pressed }) => [styles.postTile, (index + 1) % 3 !== 0 && styles.postTileGap, pressed && styles.pressed]}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={t("profile.openPost")}
+            >
+              {!!post.image && <Image source={{ uri: post.image }} style={styles.postImage} contentFit="cover" transition={200} />}
+              {post.count > 1 && (
+                <View style={styles.postMany}>
+                  <MaterialIcons name="collections" size={16} color={COLORS.onImage} />
+                </View>
+              )}
+            </Pressable>
+          ))}
         </View>
       );
     }
@@ -545,7 +599,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(167, 139, 250, 0.12)",
+    backgroundColor: "rgba(255, 61, 129, 0.12)",
     borderRadius: 14,
     paddingVertical: 5,
     paddingHorizontal: 10,
@@ -594,7 +648,7 @@ const useStyles = makeStyles((COLORS) => ({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: "rgba(167, 139, 250, 0.12)",
+    backgroundColor: "rgba(255, 61, 129, 0.12)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -656,6 +710,31 @@ const useStyles = makeStyles((COLORS) => ({
   },
   eventList: {
     gap: 10,
+  },
+  // Posts: 3 square tiles per row
+  postGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    rowGap: 6,
+  },
+  postTile: {
+    width: "32%",
+    aspectRatio: 1,
+    borderRadius: 10,
+    overflow: "hidden",
+    backgroundColor: COLORS.surface,
+  },
+  postTileGap: {
+    marginRight: "2%",
+  },
+  postImage: {
+    width: "100%",
+    height: "100%",
+  },
+  postMany: {
+    position: "absolute",
+    top: 6,
+    right: 6,
   },
   eventCard: {
     flexDirection: "row",

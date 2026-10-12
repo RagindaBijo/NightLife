@@ -46,6 +46,12 @@ class_name = "ChatRoom"
 tag = "v1"
 new_sqlite_classes = ["ChatRoom"]
 
+# TEST MODE: the mock paywall can "buy" Plus without a real payment
+# (POST /api/me/plan/mock-purchase). Set to "0" or remove before launch, when
+# RevenueCat + real store purchases take over.
+[vars]
+MOCK_PAYMENTS = "1"
+
 # Every hour: delete ended chats (see `scheduled` in src/index.js)
 [triggers]
 crons = ["0 * * * *"]

@@ -19,6 +19,7 @@ import SocialGate from "../../components/social/SocialGate";
 import VibeCard from "../../components/social/VibeCard";
 import { api } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { countUse, isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 
 const LOAD_MORE_AT = 3; // fetch more people when this few are left
@@ -51,6 +52,8 @@ function Deck() {
   const [error, setError] = useState(null);
   const [match, setMatch] = useState(null); // { chat_id, user, person }
   const [busy, setBusy] = useState(false); // during the card animation
+  const [lastSkipped, setLastSkipped] = useState(null); // the person "Undo" brings back
+  const plan = usePlan();
   const seen = useRef(new Set()); // ids already shown, so a refill never repeats them
   const { width } = useWindowDimensions();
   // Card animation: drag position (tilts with it) and the next card growing into place
@@ -102,10 +105,18 @@ function Deck() {
     loadMore();
   }, [loadMore]);
 
+  const openPaywall = (feature) => router.push({ pathname: "/paywall", params: { feature } });
+
   // The card flies off (right = connect, left = skip) and the next one grows into place
   const decide = (like) => {
     const person = people?.[0];
     if (!person || busy) return;
+    // Free plan, out of Connects for today: the card springs back and Plus is offered
+    if (like && isUsedUp(plan, "connects", "connects_per_day")) {
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: false, friction: 6 }).start();
+      openPaywall("connects");
+      return;
+    }
     setBusy(true);
     Animated.timing(pan, {
       toValue: { x: (like ? 1 : -1) * width * 1.5, y: 40 },
@@ -118,16 +129,52 @@ function Deck() {
       pan.setValue({ x: 0, y: 0 });
       scale.setValue(NEXT_SCALE);
       Animated.spring(scale, { toValue: 1, useNativeDriver: false, bounciness: 4 }).start(() => setBusy(false));
+      // Only the latest Skip can be undone
+      setLastSkipped(like ? null : person);
+      if (like) countUse("connects");
 
       api("/api/discover/swipe", { method: "POST", body: { target_id: person.id, like } })
         .then((result) => {
           if (result.match) setMatch({ chat_id: result.chat_id, user: result.user, person });
         })
         .catch((err) => {
+          if (err.code === "daily_limit") {
+            // The server says today's Connects are used up: put the person back
+            refreshPlan();
+            setPeople((prev) => [person, ...(prev ?? [])]);
+            openPaywall("connects");
+            return;
+          }
           if (err.code !== "not_available") Alert.alert(t("discover.swipeError"), err.message);
         });
     });
   };
+
+  // Plus: bring back the person you just skipped (Free: the paywall)
+  const undoSkip = async () => {
+    if (!lastSkipped || busy) return;
+    if (!plan.features.undo_skip) {
+      openPaywall("undo_skip");
+      return;
+    }
+    try {
+      await api("/api/discover/undo", { method: "POST", body: { target_id: lastSkipped.id } });
+      setPeople((prev) => [lastSkipped, ...(prev ?? [])]);
+      setLastSkipped(null);
+    } catch (err) {
+      if (err.code === "plus_required") {
+        refreshPlan();
+        openPaywall("undo_skip");
+      } else {
+        setLastSkipped(null);
+        Alert.alert(t("discover.swipeError"), err.message);
+      }
+    }
+  };
+  const connectsLeft =
+    plan.limits?.connects_per_day == null
+      ? null
+      : Math.max(0, plan.limits.connects_per_day - (plan.used_today?.connects ?? 0));
 
   // The drag handler always calls the latest decide()
   useEffect(() => {
@@ -176,6 +223,13 @@ function Deck() {
                 </View>
                 <Text style={styles.emptyTitle}>{error ? error : t("discover.emptyTitle")}</Text>
                 {!error && <Text style={styles.emptyText}>{t("discover.emptyText")}</Text>}
+                {/* The last card was skipped: it can still be brought back */}
+                {!!lastSkipped && (
+                  <Pressable onPress={undoSkip} style={({ pressed }) => [styles.refresh, styles.undoEmpty, pressed && styles.pressed]}>
+                    <MaterialIcons name={plan.features.undo_skip ? "undo" : "lock"} size={20} color={COLORS.accent} />
+                    <Text style={[styles.refreshText, styles.undoEmptyText]}>{t("discover.undoLast")}</Text>
+                  </Pressable>
+                )}
                 <Pressable onPress={refresh} style={({ pressed }) => [styles.refresh, pressed && styles.pressed]}>
                   <MaterialIcons name="refresh" size={20} color={COLORS.text} />
                   <Text style={styles.refreshText}>{t("discover.refresh")}</Text>
@@ -217,9 +271,26 @@ function Deck() {
             style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
             accessibilityRole="button"
           >
-            <MaterialIcons name="close" size={22} color={COLORS.text} />
+            <MaterialIcons name="close" size={18} color={COLORS.text} />
             <Text style={styles.skipText}>{t("discover.skip")}</Text>
           </Pressable>
+          {/* Undo the last Skip (Plus; on Free it opens the paywall) */}
+          {!!lastSkipped && (
+            <Pressable
+              onPress={undoSkip}
+              disabled={busy}
+              style={({ pressed }) => [styles.undoButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={t("discover.undo")}
+            >
+              <MaterialIcons name="undo" size={20} color={COLORS.accent} />
+              {!plan.features.undo_skip && (
+                <View style={styles.undoLock}>
+                  <MaterialIcons name="lock" size={10} color={COLORS.onAccent} />
+                </View>
+              )}
+            </Pressable>
+          )}
           <Pressable
             onPress={() => decide(true)}
             disabled={busy}
@@ -232,11 +303,15 @@ function Deck() {
               end={{ x: 1, y: 0.5 }}
               style={styles.goButton}
             >
-              <MaterialCommunityIcons name="hand-wave" size={22} color={COLORS.onImage} />
+              <MaterialCommunityIcons name="hand-wave" size={18} color={COLORS.onImage} />
               <Text style={styles.goText}>{t("discover.connect")}</Text>
             </LinearGradient>
           </Pressable>
         </View>
+      )}
+      {/* Free plan: a quiet heads-up when only a few Connects are left today */}
+      {!!person && connectsLeft != null && connectsLeft <= 5 && (
+        <Text style={styles.leftToday}>{t("discover.connectsLeft", { count: connectsLeft })}</Text>
       )}
 
       <Modal visible={!!match} transparent animationType="fade" onRequestClose={() => setMatch(null)}>
@@ -307,41 +382,75 @@ const useStyles = makeStyles((COLORS) => ({
   },
   actions: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 10,
   },
   skipButton: {
     flex: 1,
-    height: 54,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    borderRadius: 27,
+    gap: 5,
+    borderRadius: 22,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
   },
   skipText: {
     color: COLORS.text,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "700",
   },
   goWrap: {
     flex: 1.6,
   },
+  undoEmpty: {
+    backgroundColor: COLORS.accentSoft,
+  },
+  undoEmptyText: {
+    color: COLORS.accent,
+  },
+  undoButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  undoLock: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLORS.accent,
+  },
+  leftToday: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: -4,
+    marginBottom: 8,
+  },
   goButton: {
-    height: 54,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    borderRadius: 27,
+    gap: 6,
+    borderRadius: 22,
   },
   goText: {
     color: COLORS.onImage,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
   },
   pressed: {

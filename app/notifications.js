@@ -15,8 +15,8 @@ import { makeStyles, useTheme } from "../lib/theme-context";
 
 /**
  * Follow requests (accept / decline), new followers (follow back), accepted
- * requests and likes on your photos, newest first. Opening the screen marks
- * everything as read.
+ * requests, likes on your photos and new posts by people you follow (tap to
+ * open the post), newest first. Opening the screen marks everything as read.
  */
 export default function Notifications() {
   const { colors: COLORS, gradients: GRADIENTS } = useTheme();
@@ -56,7 +56,7 @@ export default function Notifications() {
     setRefreshing(false);
   };
 
-  const keyOf = (item) => `${item.type}-${item.user.id}-${item.post_id ?? ""}-${item.date}`;
+  const keyOf = (item) => `${item.type}-${item.user?.id ?? "hidden"}-${item.post_id ?? ""}-${item.date}`;
 
   const answer = async (item, accept) => {
     setBusy(keyOf(item));
@@ -81,7 +81,7 @@ export default function Notifications() {
       if (result) {
         setItems((prev) =>
           prev.map((n) =>
-            n.user.id === item.user.id ? { ...n, is_following: result.following, follow_status: result.status } : n,
+            n.user?.id === item.user.id ? { ...n, is_following: result.following, follow_status: result.status } : n,
           ),
         );
       }
@@ -166,7 +166,7 @@ export default function Notifications() {
         </Pressable>
       );
     }
-    if (item.type === "like" && item.post_image) {
+    if ((item.type === "like" || item.type === "post") && item.post_image) {
       return <Image source={{ uri: item.post_image }} style={styles.thumb} contentFit="cover" />;
     }
     return null;
@@ -192,10 +192,39 @@ export default function Notifications() {
           </View>
         }
         renderItem={({ item }) => {
+          // Free plan: a like without the person (the server leaves them out); tap → Plus
+          if (item.locked) {
+            return (
+              <Pressable
+                onPress={() => router.push({ pathname: "/paywall", params: { feature: "who_liked" } })}
+                style={({ pressed }) => [styles.row, item.unread && styles.rowUnread, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+              >
+                <View style={[styles.avatar, styles.avatarLocked]}>
+                  <MaterialIcons name="lock" size={20} color={COLORS.accent} />
+                </View>
+                <Text style={styles.text} numberOfLines={3}>
+                  <Text style={styles.name}>{t("notifications.someone")}</Text> {t("notifications.like")}{" "}
+                  <Text style={styles.time}>{timeAgo(item.date)}</Text>
+                  {"\n"}
+                  <Text style={styles.unlock}>{t("notifications.seeWhoPlus")}</Text>
+                </Text>
+                {renderAction(item)}
+              </Pressable>
+            );
+          }
           const name = item.user.username || item.user.first_name || t("social.thisUser");
           return (
             <Pressable
-              onPress={() => openProfile(router, { userId: item.user.id, userType: item.user.user_type })}
+              onPress={() =>
+                // A new post opens that post; everything else opens the person's profile
+                item.type === "post"
+                  ? router.push({
+                      pathname: "/user/posts",
+                      params: { userId: String(item.user.id), postId: String(item.post_id) },
+                    })
+                  : openProfile(router, { userId: item.user.id, userType: item.user.user_type })
+              }
               style={({ pressed }) => [styles.row, item.unread && styles.rowUnread, pressed && styles.rowPressed]}
               accessibilityRole="button"
             >
@@ -274,6 +303,16 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.surface,
+  },
+  avatarLocked: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLORS.accentSoft,
+  },
+  unlock: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: "700",
   },
   text: {
     flex: 1,

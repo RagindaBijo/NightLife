@@ -5,7 +5,8 @@ import { ActivityIndicator, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getSession } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { useNotificationPolling } from "../../lib/notifications";
+import { useNotificationCount, useNotificationPolling } from "../../lib/notifications";
+import { refreshPlan } from "../../lib/plan";
 import { usePushNotifications } from "../../lib/push";
 import { UserTypeContext } from "../../lib/session-context";
 import { useUnreadCount, useUnreadPolling } from "../../lib/unread";
@@ -37,6 +38,12 @@ export default function Layout() {
   const unread = useUnreadCount();
   // Badge on the notifications bell (everyone, venues too)
   useNotificationPolling({ enabled: authState === "in" });
+  const notificationCount = useNotificationCount();
+
+  // Free / Plus (people) or Free / Venue Pro (venues), so screens can show locks and the paywall
+  useEffect(() => {
+    if (authState === "in") refreshPlan();
+  }, [authState, userType]);
 
   // Auth guard: protected screens need a logged-in session
   if (authState === "checking") {
@@ -61,7 +68,9 @@ export default function Layout() {
           backBehavior="history"
           screenOptions={{
             headerShown: false,
-            tabBarHideOnKeyboard: true,
+            // The keyboard simply covers the tab bar. (Hiding it made every screen
+            // jump in size mid-animation; screens now follow the keyboard themselves.)
+            tabBarHideOnKeyboard: false,
             tabBarStyle: {
               backgroundColor: COLORS.background,
               borderTopColor: COLORS.border,
@@ -95,6 +104,10 @@ export default function Layout() {
             name="social"
             options={{
               title: t("tabs.social"),
+              // Unread notifications (follow requests, new followers, likes, new posts)
+              tabBarBadge:
+                notificationCount > 0 ? (notificationCount > 99 ? "99+" : notificationCount) : undefined,
+              tabBarBadgeStyle: { backgroundColor: COLORS.accent, color: COLORS.onAccent, fontSize: 11 },
               tabBarIcon: ({ color, size }) => (
                 <Entypo name="network" size={size} color={color} />
               ),
@@ -119,7 +132,7 @@ export default function Layout() {
               title: t("tabs.chat"),
               href: isVenue ? null : undefined,
               tabBarBadge: unread > 0 ? (unread > 99 ? "99+" : unread) : undefined,
-              tabBarBadgeStyle: { backgroundColor: COLORS.accentPink, color: "#FFFFFF", fontSize: 11 },
+              tabBarBadgeStyle: { backgroundColor: COLORS.accent, color: COLORS.onAccent, fontSize: 11 },
               tabBarIcon: ({ color, size }) => (
                 <FontAwesome name="wechat" size={size} color={color} />
               ),

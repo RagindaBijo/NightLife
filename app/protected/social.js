@@ -18,7 +18,6 @@ import ReportSheet from "../../components/ReportSheet";
 import { api } from "../../lib/api";
 import UserSearchResults from "../../components/UserSearchResults";
 import { openProfile } from "../../lib/openProfile";
-import { useUserType } from "../../lib/session-context";
 import { usePostFeed } from "../../lib/usePostFeed";
 import { useI18n } from "../../lib/i18n";
 import { useNotificationCount } from "../../lib/notifications";
@@ -30,8 +29,7 @@ export default function Social() {
   const styles = useStyles();
   const navigation = useNavigation();
   const router = useRouter();
-  const isUser = useUserType() === "1";
-  const { posts, error, isMine, refreshing, refresh, reload, toggleLike, confirmDelete } =
+  const { posts, error, isMine, refreshing, refresh, reload, loadMore, loadingMore, toggleLike, confirmDelete } =
     usePostFeed();
   const [optionsPost, setOptionsPost] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -158,24 +156,23 @@ export default function Social() {
           </View>
         )}
       </Pressable>
-      {isUser && (
-        <Pressable
-          onPress={openCreatePost}
-          style={({ pressed }) => pressed && styles.pressed}
-          accessibilityRole="button"
-          accessibilityLabel={t("social.createPost")}
+      {/* People and venues can both post */}
+      <Pressable
+        onPress={openCreatePost}
+        style={({ pressed }) => pressed && styles.pressed}
+        accessibilityRole="button"
+        accessibilityLabel={t("social.createPost")}
+      >
+        <LinearGradient
+          colors={GRADIENTS.brand}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.createButton}
         >
-          <LinearGradient
-            colors={GRADIENTS.brand}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.createButton}
-          >
-            <MaterialIcons name="add" size={20} color={COLORS.onImage} />
-            <Text style={styles.createText}>{t("social.post")}</Text>
-          </LinearGradient>
-        </Pressable>
-      )}
+          <MaterialIcons name="add" size={20} color={COLORS.onImage} />
+          <Text style={styles.createText}>{t("social.post")}</Text>
+        </LinearGradient>
+      </Pressable>
     </View>
   );
 
@@ -229,6 +226,12 @@ export default function Social() {
         contentContainerStyle={posts.length === 0 ? styles.emptyContainer : styles.list}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         showsVerticalScrollIndicator={false}
+        // 10 posts at a time: the next ones load before you reach the end
+        onEndReached={loadMore}
+        onEndReachedThreshold={1.5}
+        ListFooterComponent={
+          loadingMore ? <ActivityIndicator color={COLORS.accent} style={styles.loadingMore} /> : null
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -244,14 +247,12 @@ export default function Social() {
             </View>
             <Text style={styles.emptyTitle}>{t("social.noPosts")}</Text>
             <Text style={styles.message}>{t("social.noPostsHint")}</Text>
-            {isUser && (
-              <Pressable
-                onPress={openCreatePost}
-                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.retryText}>{t("social.createAPost")}</Text>
-              </Pressable>
-            )}
+            <Pressable
+              onPress={openCreatePost}
+              style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.retryText}>{t("social.createAPost")}</Text>
+            </Pressable>
           </View>
         }
       />
@@ -330,12 +331,12 @@ const useStyles = makeStyles((COLORS) => ({
     borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentPink,
+    backgroundColor: COLORS.accent,
     borderWidth: 2,
     borderColor: COLORS.background,
   },
   bellBadgeText: {
-    color: "#FFFFFF",
+    color: COLORS.onAccent,
     fontSize: 10,
     fontWeight: "800",
   },
@@ -356,6 +357,9 @@ const useStyles = makeStyles((COLORS) => ({
   list: {
     paddingTop: 4,
     paddingBottom: 24,
+  },
+  loadingMore: {
+    paddingVertical: 20,
   },
   separator: {
     height: 14,

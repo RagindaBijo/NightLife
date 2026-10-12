@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import SplashOverlay from '../components/SplashOverlay';
 import { I18nProvider, useI18n } from '../lib/i18n';
 import { AppThemeProvider, useTheme } from '../lib/theme-context';
@@ -41,6 +42,8 @@ function ThemedStack() {
         <Stack.Screen name="user/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="user/posts" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        {/* NightLife Plus: slides up over the current screen */}
+        <Stack.Screen name="paywall" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       </Stack>
     </ThemeProvider>
   );
@@ -48,7 +51,11 @@ function ThemedStack() {
 
 export default function RootLayout() {
   return (
-    <>
+    // KeyboardProvider: lets screens follow the keyboard frame by frame (the chat input bar).
+    // The app draws edge to edge under Android's status and navigation bars (Expo's
+    // default) and handles those areas itself; without these flags the library adds
+    // its own padding there, which shows up as white bars on Android.
+    <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
       <I18nProvider>
         <AppThemeProvider>
           <ThemedStack />
@@ -56,6 +63,6 @@ export default function RootLayout() {
       </I18nProvider>
       {/* Glowing logo for ~1.2 s while the app loads underneath */}
       <SplashOverlay />
-    </>
+    </KeyboardProvider>
   );
 }

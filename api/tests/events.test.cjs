@@ -5,11 +5,11 @@ module.exports = async ({ call, check, sql, sleep, uploadImage, registerUser, re
   const V = await registerVenue("ev");
 
   const inHours = (h) => new Date(Date.now() + h * 3600000).toISOString();
-  const newEvent = async (title, startsAt) =>
+  const newEvent = async (title, startsAt, music = ["techno"]) =>
     call("/api/events", {
       method: "POST",
       token: V.token,
-      body: { venue_id: V.userId, title, about: "x", photo_id: await uploadImage(V.token, "event"), starts_at: startsAt },
+      body: { venue_id: V.userId, title, about: "x", photo_id: await uploadImage(V.token, "event"), starts_at: startsAt, music },
     });
 
   // ── Start times ──
@@ -23,6 +23,17 @@ module.exports = async ({ call, check, sql, sleep, uploadImage, registerUser, re
   check("the venue sees past events too", (await call(`/api/events?venue_id=${V.userId}&include_past=1`, { token: V.token })).data.length, 3);
   check("others can't ask for past ones", (await call(`/api/events?venue_id=${V.userId}&include_past=1`, { token: A.token })).data.length, 2);
   check("event has starts_at", typeof (await call(`/api/events/${running.id}`, { token: A.token })).data.starts_at, "string");
+
+  // ── Music and venue types ──
+  check("no music → music_count", (await newEvent("No music", inHours(5), [])).data.code, "music_count");
+  check("more than 3 → music_count", (await newEvent("Too much", inHours(5), ["techno", "house", "jazz", "pop"])).data.code, "music_count");
+  check("unknown style → invalid_music", (await newEvent("Odd", inHours(5), ["polka"])).data.code, "invalid_music");
+  await call(`/api/venue/${V.userId}`, { method: "PUT", token: V.token, body: { types: ["nightclub", "rooftop"] } });
+  const withMusic = (await call(`/api/events/${running.id}`, { token: A.token })).data;
+  check("event has its music and the venue's types", [withMusic.music, withMusic.venue_types.sort()], [["techno"], ["nightclub", "rooftop"]]);
+  await call(`/api/events/${running.id}`, { method: "PUT", token: V.token, body: { music: ["jazz", "house"] } });
+  check("music-only edit replaces the styles", (await call(`/api/events/${running.id}`, { token: A.token })).data.music.sort(), ["house", "jazz"]);
+  check("music in lists too", (await call(`/api/events?venue_id=${V.userId}`, { token: A.token })).data.find((e) => e.id === running.id).music.length, 2);
 
   // ── Going count ──
   const going = async () => (await call(`/api/events/${running.id}`, { token: A.token })).data.going_count;

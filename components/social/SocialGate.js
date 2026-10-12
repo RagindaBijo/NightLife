@@ -2,6 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { api } from "../../lib/api";
 import CompleteProfileNotice from "../CompleteProfileNotice";
 import { useI18n } from "../../lib/i18n";
@@ -111,7 +112,8 @@ function BirthDatePrompt({ onDone }) {
   };
 
   return (
-    <View style={styles.centered}>
+    // Moves up with the keyboard so the field and Save button stay visible
+    <KeyboardAvoidingView style={styles.centered} behavior="padding" automaticOffset>
       <View style={styles.iconCircle}>
         <MaterialIcons name="cake" size={34} color={COLORS.accent} />
       </View>
@@ -140,7 +142,7 @@ function BirthDatePrompt({ onDone }) {
         )}
       </Pressable>
       <Text style={styles.hint}>{t("socialGate.birthHint", { age: MIN_AGE })}</Text>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -14,18 +14,16 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import ImageGallery from "../../../components/ImageGallery";
 import SegmentedTabs from "../../../components/SegmentedTabs";
 import SwipeableTabContent from "../../../components/SwipeableTabContent";
@@ -33,6 +31,8 @@ import { API_URL, api, getSession } from "../../../lib/api";
 import { eventStart, formatEventTime } from "../../../lib/format";
 import { upcomingCutoffMs } from "../../../lib/eventTimes";
 import { useI18n } from "../../../lib/i18n";
+import { refreshPlan, usePlan } from "../../../lib/plan";
+import VenueProCard from "../../../components/VenueProCard";
 import { takePickedLocation } from "../../../lib/locationPick";
 import { VENUE_TYPES, venueTypeLabel } from "../../../lib/venueTypes";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
@@ -46,6 +46,7 @@ const SECTIONS = [
   { key: "details", labelKey: "venueProfile.details" },
   { key: "events", labelKey: "venueProfile.events" },
   { key: "photos", labelKey: "venueProfile.photos" },
+  { key: "posts", labelKey: "venueProfile.posts" },
 ];
 
 const COORDINATES_RE = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
@@ -434,12 +435,49 @@ export default function VenueProfile() {
   const [venue, setVenue] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [events, setEvents] = useState(null);
+  const [posts, setPosts] = useState(null); // this venue's posts (separate from its photos)
   const [section, setSection] = useState("details");
   const [refreshing, setRefreshing] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [gallery, setGallery] = useState({ visible: false, index: 0 });
   const [visibilitySaving, setVisibilitySaving] = useState(false);
+  const plan = usePlan();
+  const [boosting, setBoosting] = useState(false);
+
+  // Venue Pro: list the venue first today, as "Trending" (asks first; 7 a month)
+  const boost = () => {
+    if (!plan.isVenuePro) {
+      router.push({ pathname: "/paywall", params: { feature: "venue_boosts" } });
+      return;
+    }
+    const left = plan.venue?.boosts?.left ?? 0;
+    Alert.alert(t("venuePro.boostTitle"), t("venuePro.boostText", { count: left - 1 }), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("venuePro.boostConfirm"),
+        onPress: async () => {
+          setBoosting(true);
+          try {
+            await api("/api/venue/me/boost", { method: "POST" });
+            await refreshPlan();
+          } catch (err) {
+            Alert.alert(
+              t("venuePro.boostError"),
+              err.code === "no_boosts_left"
+                ? t("venuePro.noBoostsLeft")
+                : err.code === "already_boosted"
+                  ? t("venuePro.alreadyBoosted")
+                  : err.message,
+            );
+            refreshPlan();
+          } finally {
+            setBoosting(false);
+          }
+        },
+      },
+    ]);
+  };
 
   useEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -514,10 +552,48 @@ export default function VenueProfile() {
     if (venue?.id) fetchEvents(venue.id);
   }, [venue?.id, fetchEvents]);
 
+  // The venue's posts (shown in Social too); reloaded when coming back from a new post
+  const fetchPosts = useCallback(
+    (venueId) =>
+      api(`/api/posts?user_id=${encodeURIComponent(venueId)}`).then(
+        (data) => setPosts(data.map((post) => ({ id: String(post.id), image: post.post_image, count: post.post_images?.length ?? 1 }))),
+        (err) => {
+          console.error("Error fetching posts:", err.message);
+          setPosts((prev) => prev ?? []);
+        },
+      ),
+    [],
+  );
+  const venueId = venue?.id;
+  useFocusEffect(
+    useCallback(() => {
+      if (venueId) fetchPosts(venueId);
+    }, [venueId, fetchPosts]),
+  );
+
+  const confirmDeletePost = (post) =>
+    Alert.alert(t("post.deleteTitle"), t("post.deleteMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("common.delete"),
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await api(`/api/posts/${post.id}`, { method: "DELETE" });
+            setPosts((prev) => prev.filter((p) => p.id !== post.id));
+            refreshPlan(); // this week's post count
+          } catch (err) {
+            console.error("Delete post error:", err.message);
+            Alert.alert(t("common.deleteError"), t("common.pleaseTryAgain"));
+          }
+        },
+      },
+    ]);
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchVenue();
-    if (venue?.id) await fetchEvents(venue.id);
+    await Promise.all([fetchVenue(), refreshPlan()]);
+    if (venue?.id) await Promise.all([fetchEvents(venue.id), fetchPosts(venue.id)]);
     setRefreshing(false);
   };
 
@@ -534,13 +610,19 @@ export default function VenueProfile() {
         })
         .catch((err) => {
           console.error("Update venue error:", err.message);
+          if (err.code === "photo_limit") {
+            // More photos are a Venue Pro feature
+            refreshPlan();
+            router.push({ pathname: "/paywall", params: { feature: "venue_photos" } });
+            return false;
+          }
           Alert.alert(
             t("common.saveError"),
             err.status === 0 ? t("common.networkIssue") : err.message || t("common.pleaseTryAgain"),
           );
           return false;
         }),
-    [t],
+    [t, router],
   );
 
   // A location picked on the map screen is handed back when we regain focus
@@ -605,7 +687,7 @@ export default function VenueProfile() {
           done: !!venue.address.trim() && COORDINATES_RE.test(venue.lat_long),
         },
         { label: t("venueProfile.openingHours"), done: !!venue.open_hours.trim() },
-        { label: t("venueProfile.tonightStatus"), done: !!venue.status.trim() },
+        { label: t("venueProfile.venueType"), done: venue.types.length > 0 },
         { label: t("venueProfile.about"), done: !!venue.about.trim() },
       ]
     : [];
@@ -626,6 +708,13 @@ export default function VenueProfile() {
 
   // The system photo picker needs no permission: the app only gets the photos the user picks
   const addPhoto = async () => {
+    // Gallery full for this plan (Free 5, Pro 30): offer Venue Pro instead
+    const photoLimit = plan.venue?.limits?.photos;
+    if (photoLimit != null && venue.photo_ids.length >= photoLimit) {
+      if (!plan.isVenuePro) router.push({ pathname: "/paywall", params: { feature: "venue_photos" } });
+      else Alert.alert(t("venuePro.galleryFullTitle"), t("venuePro.galleryFullText", { count: photoLimit }));
+      return;
+    }
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
@@ -636,29 +725,13 @@ export default function VenueProfile() {
 
       setUploading(true);
 
-      // Centre-crop to the 16:10 cover shape and keep a sensible size
+      // Keep the whole photo (cards crop it on screen only); just a sensible size
       const { uri, width: origW, height: origH } = result.assets[0];
-      let cropW = origW;
-      let cropH = origW / COVER_RATIO;
-      if (cropH > origH) {
-        cropH = origH;
-        cropW = origH * COVER_RATIO;
-      }
-      const manipResult = await ImageManipulator.manipulateAsync(
-        uri,
-        [
-          {
-            crop: {
-              originX: Math.round((origW - cropW) / 2),
-              originY: Math.round((origH - cropH) / 2),
-              width: Math.round(cropW),
-              height: Math.round(cropH),
-            },
-          },
-          { resize: { width: Math.min(1600, Math.round(cropW)) } },
-        ],
-        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG },
-      );
+      const resize = origW >= origH ? { width: Math.min(1600, origW) } : { height: Math.min(1600, origH) };
+      const manipResult = await ImageManipulator.manipulateAsync(uri, [{ resize }], {
+        compress: 0.8,
+        format: ImageManipulator.SaveFormat.JPEG,
+      });
 
       const formData = new FormData();
       formData.append("file", new File(manipResult.uri));
@@ -769,17 +842,6 @@ export default function VenueProfile() {
       <VenueTypesCard selected={venue.types} onChange={(types) => updateVenue({ types })} />
 
       <EditableCard
-        icon="campaign"
-        title={t("venueProfile.tonightStatus")}
-        value={venue.status}
-        placeholder={t("venueProfile.statusPlaceholder")}
-        maxLength={300}
-        multiline
-        onSave={(status) => updateVenue({ status })}
-        onStartEdit={scrollToCard}
-      />
-
-      <EditableCard
         icon="info-outline"
         title={t("venueProfile.about")}
         value={venue.about}
@@ -787,6 +849,17 @@ export default function VenueProfile() {
         maxLength={2000}
         multiline
         onSave={(about) => updateVenue({ about })}
+        onStartEdit={scrollToCard}
+      />
+
+      <EditableCard
+        icon="campaign"
+        title={t("venueProfile.tonightStatus")}
+        value={venue.status}
+        placeholder={t("venueProfile.statusPlaceholder")}
+        maxLength={300}
+        multiline
+        onSave={(status) => updateVenue({ status })}
         onStartEdit={scrollToCard}
       />
     </View>
@@ -908,15 +981,68 @@ export default function VenueProfile() {
     </View>
   );
 
+  // Posts: a grid like a personal profile's; tap opens the feed, long press deletes
+  const postLimit = plan.venue?.limits?.posts_per_week;
+  const renderPosts = () => (
+    <View style={styles.sectionBody}>
+      <Text style={styles.cardHint}>
+        {postLimit != null
+          ? t("venueProfile.postsHintLimit", { used: plan.venue?.posts_this_week ?? 0, limit: postLimit })
+          : t("venueProfile.postsHint")}
+      </Text>
+      <View style={styles.photoGrid}>
+        <Pressable
+          onPress={() => router.push("/protected/profile-folder/create-post")}
+          style={({ pressed }) => [styles.photoTile, styles.addPhotoTile, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={t("venueProfile.newPost")}
+        >
+          <MaterialIcons name="post-add" size={28} color={COLORS.accent} />
+          <Text style={styles.addPhotoText}>{t("venueProfile.newPost")}</Text>
+        </Pressable>
+        {!posts ? (
+          <ActivityIndicator style={styles.photoTile} color={COLORS.accent} />
+        ) : (
+          posts.map((post) => (
+            <Pressable
+              key={post.id}
+              onPress={() =>
+                router.push({
+                  pathname: "/protected/profile-folder/post-list",
+                  params: { userId: String(venue.id), postId: post.id },
+                })
+              }
+              onLongPress={() => confirmDeletePost(post)}
+              delayLongPress={350}
+              style={({ pressed }) => [styles.photoTile, pressed && styles.pressed]}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={t("profile.openPost")}
+              accessibilityHint={t("profile.longPressDelete")}
+            >
+              {post.image ? (
+                <Image source={{ uri: post.image }} style={styles.photoImage} contentFit="cover" transition={200} />
+              ) : null}
+              {post.count > 1 && (
+                <View style={styles.postMany}>
+                  <MaterialIcons name="collections" size={16} color={COLORS.onImage} />
+                </View>
+              )}
+            </Pressable>
+          ))
+        )}
+      </View>
+      {posts?.length === 0 && <Text style={styles.cardHint}>{t("venueProfile.noPosts")}</Text>}
+    </View>
+  );
+
   // ── Layout ──
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <ScrollView
+    <View style={styles.container}>
+      {/* Scrolls the field being typed in to just above the keyboard */}
+      <KeyboardAwareScrollView
         ref={scrollRef}
+        bottomOffset={24}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -1057,8 +1183,30 @@ export default function VenueProfile() {
                 ))}
               </View>
               <Text style={styles.cardHint}>{t("venueProfile.statsHint")}</Text>
+              {/* Full dashboard: Venue Pro (Free: the paywall) */}
+              <Pressable
+                onPress={() =>
+                  plan.venue?.limits?.stats_dashboard
+                    ? router.push("/protected/profile-folder/venue-stats")
+                    : router.push({ pathname: "/paywall", params: { feature: "venue_stats" } })
+                }
+                style={({ pressed }) => [styles.statsLink, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <MaterialIcons
+                  name={plan.venue?.limits?.stats_dashboard ? "bar-chart" : "lock"}
+                  size={16}
+                  color={COLORS.accent}
+                />
+                <Text style={styles.statsLinkText}>{t("venuePro.fullStats")}</Text>
+                <MaterialIcons name="chevron-right" size={18} color={COLORS.accent} />
+              </Pressable>
             </View>
           )}
+
+          {/* Venue Pro: plan and boosts */}
+          <VenueProCard plan={plan} onBoost={boost} boosting={boosting} />
+
 
           <SegmentedTabs
             tabs={SECTIONS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
@@ -1074,10 +1222,11 @@ export default function VenueProfile() {
             {section === "details" && renderDetails()}
             {section === "events" && renderEvents()}
             {section === "photos" && renderPhotos()}
+            {section === "posts" && renderPosts()}
           </SwipeableTabContent>
         </View>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {hoursOpen && (
         <HoursSheet
@@ -1093,7 +1242,7 @@ export default function VenueProfile() {
         initialIndex={gallery.index}
         onClose={() => setGallery({ visible: false, index: 0 })}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -1223,7 +1372,7 @@ const useStyles = makeStyles((COLORS) => ({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: "rgba(167, 139, 250, 0.12)",
+    backgroundColor: "rgba(255, 61, 129, 0.12)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1248,13 +1397,28 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 13,
     lineHeight: 18,
   },
+  statsLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.border,
+  },
+  statsLinkText: {
+    flex: 1,
+    color: COLORS.accent,
+    fontSize: 14,
+    fontWeight: "700",
+  },
   smallButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(167, 139, 250, 0.45)",
+    borderColor: "rgba(255, 61, 129, 0.45)",
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -1306,7 +1470,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(167, 139, 250, 0.45)",
+    borderColor: "rgba(255, 61, 129, 0.45)",
     paddingVertical: 7,
     paddingHorizontal: 12,
   },
@@ -1475,7 +1639,7 @@ const useStyles = makeStyles((COLORS) => ({
   addPhotoTile: {
     borderWidth: 1.5,
     borderStyle: "dashed",
-    borderColor: "rgba(167, 139, 250, 0.5)",
+    borderColor: "rgba(255, 61, 129, 0.5)",
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
@@ -1488,6 +1652,12 @@ const useStyles = makeStyles((COLORS) => ({
   photoImage: {
     width: "100%",
     height: "100%",
+  },
+  // A post with more than one photo
+  postMany: {
+    position: "absolute",
+    top: 6,
+    right: 6,
   },
   photoDelete: {
     position: "absolute",
@@ -1560,7 +1730,7 @@ const useStyles = makeStyles((COLORS) => ({
     height: 42,
     borderRadius: 21,
     borderWidth: 1,
-    borderColor: "rgba(167, 139, 250, 0.45)",
+    borderColor: "rgba(255, 61, 129, 0.45)",
     alignItems: "center",
     justifyContent: "center",
   },

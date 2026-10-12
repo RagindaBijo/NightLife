@@ -15,11 +15,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import OptionsSheet from "../../components/OptionsSheet";
+import PlusBadge from "../../components/PlusBadge";
 import ReportSheet from "../../components/ReportSheet";
 import TasteStrip from "../../components/TasteStrip";
 import { api, getSession } from "../../lib/api";
 import { followLabelKey, pressFollow } from "../../lib/follow";
 import { useI18n } from "../../lib/i18n";
+import { isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -54,6 +56,7 @@ export default function UserProfile() {
   const [reportTarget, setReportTarget] = useState(null);
   const [chatBusy, setChatBusy] = useState(false);
   const [myTaste, setMyTaste] = useState(null); // { music, places } of the viewer
+  const plan = usePlan();
 
   const load = useCallback(
     () =>
@@ -164,7 +167,17 @@ export default function UserProfile() {
         });
         setProfile((prev) => ({ ...prev, chat_status: "active", chat_id: result.chat_id }));
         openChat(result.chat_id);
+      } else if (status === "requested") {
+        // Take the request back (if it was sent today, today's allowance gets it back)
+        await api(`/api/chat-requests/to/${profile.id}`, { method: "DELETE" });
+        setProfile((prev) => ({ ...prev, chat_status: "none" }));
+        refreshPlan();
       } else {
+        // Free plan, out of requests for today: offer Plus instead
+        if (isUsedUp(plan, "chat_requests", "chat_requests_per_day")) {
+          router.push({ pathname: "/paywall", params: { feature: "chat_requests" } });
+          return;
+        }
         const result = await api("/api/chat-requests", { method: "POST", body: { to_id: profile.id } });
         if (result.chat_id) {
           setProfile((prev) => ({ ...prev, chat_status: "active", chat_id: result.chat_id }));
@@ -172,8 +185,14 @@ export default function UserProfile() {
         } else {
           setProfile((prev) => ({ ...prev, chat_status: result.status }));
         }
+        refreshPlan();
       }
     } catch (err) {
+      if (err.code === "daily_limit") {
+        refreshPlan();
+        router.push({ pathname: "/paywall", params: { feature: "chat_requests" } });
+        return;
+      }
       Alert.alert(t("chat.requestError"), err.message);
       load();
     } finally {
@@ -298,7 +317,12 @@ export default function UserProfile() {
             </View>
           </View>
 
-          {!!name && <Text style={styles.name}>{name}</Text>}
+          {(!!name || profile.is_plus) && (
+            <View style={styles.nameRow}>
+              {!!name && <Text style={styles.name}>{name}</Text>}
+              {profile.is_plus && <PlusBadge style={styles.plusBadge} />}
+            </View>
+          )}
           {!!profile.bio_text && <Text style={styles.bio}>{profile.bio_text}</Text>}
           <TasteStrip music={profile.music} places={profile.venue_types} mine={myTaste} />
 
@@ -349,7 +373,8 @@ export default function UserProfile() {
           {!!profile.chat_status && profile.chat_status !== "unavailable" && (
             <Pressable
               onPress={chatAction}
-              disabled={chatBusy || profile.chat_status === "requested"}
+              // "Requested" can be tapped to take the request back
+              disabled={chatBusy}
               style={({ pressed }) => [styles.followWrap, pressed && styles.pressed]}
               accessibilityRole="button"
             >
@@ -550,11 +575,19 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 13,
     marginTop: 2,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 14,
+  },
   name: {
     color: COLORS.text,
     fontSize: 16,
     fontWeight: "700",
-    marginTop: 14,
+  },
+  plusBadge: {
+    marginTop: 1,
   },
   bio: {
     color: COLORS.text,

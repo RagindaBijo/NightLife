@@ -4,14 +4,12 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { api, getSession, saveSession } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
@@ -93,8 +91,13 @@ export default function ChangePassword() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    // Scrolls the field being typed in to just above the keyboard
+    <KeyboardAwareScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
+    >
         <Text style={styles.intro}>{t("changePassword.intro")}</Text>
 
         <PasswordField
@@ -155,8 +158,7 @@ export default function ChangePassword() {
           )}
         </Pressable>
         <Text style={styles.hint}>{t("changePassword.otherDevices")}</Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
   );
 }
 

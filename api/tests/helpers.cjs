@@ -79,17 +79,26 @@ function createContext() {
   const runId = Date.now().toString(36);
 
   /** Calls the API. Every request gets its own IP, so rate limits don't interfere. */
-  const call = async (urlPath, { method = "GET", body, token, ip } = {}) => {
+  const call = async (urlPath, { method = "GET", body, token, ip } = {}, attempt = 1) => {
     ipCounter += 1;
-    const res = await fetch(BASE + urlPath, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        "CF-Connecting-IP": ip ?? `10.${Math.floor(ipCounter / 65000) % 250}.${Math.floor(ipCounter / 250) % 250}.${ipCounter % 250}`,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+      res = await fetch(BASE + urlPath, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": ip ?? `10.${Math.floor(ipCounter / 65000) % 250}.${Math.floor(ipCounter / 250) % 250}.${ipCounter % 250}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (err) {
+      // The local server sometimes drops a connection right after an `sql()` /
+      // `query()` (they open the same database file): wait a moment and retry once
+      if (attempt > 1) throw err;
+      await sleep(1000);
+      return call(urlPath, { method, body, token, ip }, attempt + 1);
+    }
     return { status: res.status, data: await res.json().catch(() => null) };
   };
 

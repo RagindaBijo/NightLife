@@ -3,14 +3,8 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
@@ -49,23 +43,21 @@ export default function AuthScreen({ children, showBack = false, contentStyle })
         pointerEvents="none"
       />
 
-      <KeyboardAvoidingView
+      {/* Scrolls the field being typed in to just above the keyboard */}
+      <KeyboardAwareScrollView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 },
+          contentStyle,
+        ]}
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={[
-            styles.content,
-            { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 },
-            contentStyle,
-          ]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-        >
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {children}
+      </KeyboardAwareScrollView>
 
       {/* Language can be changed before having an account */}
       <LanguageButton style={[styles.language, { top: insets.top + 8 }]} />

@@ -2,12 +2,12 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { api } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
-import { refreshUnread } from "../../../lib/unread";
+import { refreshUnread, subscribeInbox } from "../../../lib/unread";
 
 /**
  * Chat requests waiting for an answer, opened from the button on the chat list.
@@ -42,6 +42,8 @@ export default function ChatRequests() {
       load();
     }, [load]),
   );
+  // New requests appear instantly while the screen is open
+  useEffect(() => subscribeInbox(load), [load]);
 
   const refresh = async () => {
     setRefreshing(true);

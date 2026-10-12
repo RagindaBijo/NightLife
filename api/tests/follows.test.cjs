@@ -54,10 +54,20 @@ module.exports = async ({ call, check, sleep, uploadImage, registerUser, registe
   const post = (await call("/api/posts", { method: "POST", token: Y.token, body: { user_id: Y.userId, photo_id: await uploadImage(Y.token) } })).data.id;
   await call(`/api/posts/${post}/like`, { method: "PUT", token: Y.token }); // own like: no notification
   await call(`/api/posts/${post}/like`, { method: "PUT", token: X.token });
+  // Seeing who liked is a Plus feature (the Free version is tested in plans.test.cjs)
+  await call("/api/me/plan/mock-purchase", { method: "POST", token: Y.token, body: { product: "plus_monthly" } });
   const likes = (await notifications(Y)).items.filter((n) => n.type === "like");
   check("like notification with the post", [likes.length, likes[0].user.id, likes[0].post_id, typeof likes[0].post_image], [1, X.userId, post, "string"]);
   await call(`/api/posts/${post}/like`, { method: "DELETE", token: X.token });
   check("unlike removes it", (await notifications(Y)).items.some((n) => n.type === "like"), false);
+
+  // ── New posts by people you follow ──
+  const posted = (await notifications(X)).items.filter((n) => n.type === "post");
+  check("follower told about the new post", [posted.length, posted[0]?.user.id, posted[0]?.post_id, typeof posted[0]?.post_image], [1, Y.userId, post, "string"]);
+  check("not told about your own post", (await notifications(Y)).items.some((n) => n.type === "post"), false);
+  check("non-followers aren't told", (await notifications(V)).items.some((n) => n.type === "post"), false);
+  const venuePost = (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_id: await uploadImage(V.token) } })).data.id;
+  check("venue posts reach their followers too", (await notifications(X)).items.some((n) => n.type === "post" && n.post_id === venuePost), true);
 
   // ── Seen ──
   await call("/api/notifications/seen", { method: "PUT", token: Y.token });

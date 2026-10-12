@@ -86,7 +86,10 @@ module.exports = async ({ BASE, call, check, sql, query, sleep, registerUser, re
   const unreadIn = async (who) => (await call("/api/chats", { token: who.token })).data.find((c) => c.id === chatAB)?.unread;
   check("B 1 unread, A 0", [await unreadIn(B), await unreadIn(A)], [1, 0]);
   check("badge total for B", (await call("/api/chats/unread", { token: B.token })).data, { messages: 1, requests: 0 });
-  await call(`/api/chats/${chatAB}/read`, { method: "PUT", token: B.token, body: { message_id: sent.id } });
+  await call(`/api/chats/${chatAB}/messages`, { method: "POST", token: A.token, body: { body: "you there?" } });
+  const last = (await call(`/api/chats/${chatAB}/messages`, { method: "POST", token: A.token, body: { body: "hello??" } })).data;
+  check("3 unread in the chat, but the badge counts people: 1", [await unreadIn(B), (await call("/api/chats/unread", { token: B.token })).data.messages], [3, 1]);
+  await call(`/api/chats/${chatAB}/read`, { method: "PUT", token: B.token, body: { message_id: last.id } });
   check("after reading: 0", [await unreadIn(B), (await call("/api/chats/unread", { token: B.token })).data.messages], [0, 0]);
   check("badge is zero (not an error) for a venue", (await call("/api/chats/unread", { token: V.token })).data, { messages: 0, requests: 0 });
   check("outsiders can't read", (await call(`/api/chats/${chatAB}/messages`, { token: C.token })).status, 410);

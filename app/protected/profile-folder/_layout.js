@@ -30,6 +30,7 @@ export default function ProfileFolderLayout() {
       <Stack.Screen name="create-post" options={{ headerShown: true, title: t('createPost.title') }} />
       <Stack.Screen name="post-list" options={{ headerShown: true, title: t('profile.posts') }} />
       <Stack.Screen name="maps" options={{ headerShown: false }} />
+      <Stack.Screen name="venue-stats" options={{ headerShown: false }} />
     </Stack>
   );
 }

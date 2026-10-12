@@ -5,6 +5,7 @@ import { memo, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { translate, useI18n } from "../lib/i18n";
 import { postRatio } from "../lib/postShape";
+import PhotoCarousel from "./PhotoCarousel";
 import { makeStyles, useTheme } from "../lib/theme-context";
 
 const DOUBLE_TAP_MS = 280;
@@ -49,6 +50,8 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
   const { t } = useI18n();
   const styles = useStyles();
   const lastTap = useRef(0);
+  // All the post's photos (older answers only have post_image)
+  const images = post.post_images?.length ? post.post_images : post.post_image ? [post.post_image] : [];
   const [burst] = useState(() => new Animated.Value(0));
   const [likeScale] = useState(() => new Animated.Value(1));
   const name = post.username || `User${post.user_id}`;
@@ -87,7 +90,7 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
   };
 
   return (
-    <View style={styles.card}>
+    <View style={styles.post}>
       {/* Author */}
       <View style={styles.header}>
         <Pressable
@@ -97,24 +100,13 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
           accessibilityRole={onAuthorPress ? "button" : undefined}
           accessibilityLabel={onAuthorPress ? t("post.openProfile", { name }) : undefined}
         >
-        <LinearGradient colors={GRADIENTS.brand} style={styles.avatarRing}>
-          <Image source={{ uri: post.user_image }} style={styles.avatar} contentFit="cover" />
-        </LinearGradient>
-        <View style={styles.author}>
+          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.avatarRing}>
+            <Image source={{ uri: post.user_image }} style={styles.avatar} contentFit="cover" />
+          </LinearGradient>
           <Text style={styles.username} numberOfLines={1}>
             {name}
           </Text>
-          {!!post.location_tag && (
-            <View style={styles.location}>
-              <MaterialIcons name="place" size={12} color={COLORS.accent} />
-              <Text style={styles.locationText} numberOfLines={1}>
-                {post.location_tag}
-              </Text>
-            </View>
-          )}
-        </View>
         </Pressable>
-        <Text style={styles.time}>{timeAgo(post.date)}</Text>
         {onOptions && (
           <Pressable
             onPress={() => onOptions(post)}
@@ -123,22 +115,27 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
             accessibilityRole="button"
             accessibilityLabel={t("post.options")}
           >
-            <MaterialIcons name="more-horiz" size={22} color={COLORS.textSecondary} />
+            <MaterialIcons name="more-horiz" size={24} color={COLORS.text} />
           </Pressable>
         )}
       </View>
 
-      {/* Photo */}
-      <Pressable
-        onPress={handleImagePress}
-        style={[styles.imageWrap, { aspectRatio: postRatio(post.photo_ratio) }]}
-        accessibilityHint={t("post.doubleTapHint")}
-      >
-        {post.post_image ? (
-          <Image source={{ uri: post.post_image }} style={styles.image} contentFit="cover" transition={250} />
+      {/* Photos: edge to edge, in the post's own shape; swipe for more */}
+      <View style={[styles.imageWrap, { aspectRatio: postRatio(post.photo_ratio) }]}>
+        {images.length > 0 ? (
+          <PhotoCarousel images={images} onPress={handleImagePress} accessibilityHint={t("post.doubleTapHint")} />
         ) : (
           <View style={[styles.image, styles.imagePlaceholder]}>
             <MaterialIcons name="image" size={40} color={COLORS.textSecondary} />
+          </View>
+        )}
+        {/* Where it was taken, as a frosted tag on the photo */}
+        {!!post.location_tag && (
+          <View style={[styles.placeTag, images.length > 1 && styles.placeTagShort]} pointerEvents="none">
+            <MaterialIcons name="place" size={14} color="#FFFFFF" />
+            <Text style={styles.placeTagText} numberOfLines={1}>
+              {post.location_tag}
+            </Text>
           </View>
         )}
         <Animated.View
@@ -151,38 +148,37 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
             },
           ]}
         >
-          <Ionicons name="heart" size={96} color={COLORS.onImage} />
+          <Ionicons name="heart" size={104} color="#FFFFFF" style={styles.burstShadow} />
         </Animated.View>
-      </Pressable>
+      </View>
 
-      {/* Like + caption */}
+      {/* Like, caption, time */}
       <View style={styles.footer}>
         <Pressable
           onPress={() => {
             popLike();
             onToggleLike(post);
           }}
-          hitSlop={8}
-          style={[styles.likePill, post.isLiked && styles.likePillActive]}
+          hitSlop={10}
+          style={styles.likeRow}
           accessibilityRole="button"
           accessibilityLabel={`${post.isLiked ? t("post.unlike") : t("post.like")}, ${t("post.likeCount", { count: post.likes })}`}
         >
           <Animated.View style={{ transform: [{ scale: likeScale }] }}>
             <Ionicons
               name={post.isLiked ? "heart" : "heart-outline"}
-              size={20}
+              size={27}
               color={post.isLiked ? COLORS.like : COLORS.text}
             />
           </Animated.View>
-          <Text style={[styles.likeCount, post.isLiked && styles.likeCountActive]}>
-            {post.likes}
-          </Text>
+          <Text style={styles.likeCount}>{t("post.likeCount", { count: post.likes })}</Text>
         </Pressable>
         {!!post.caption && (
           <Text style={styles.caption}>
             <Text style={styles.captionUser}>{name}</Text> {post.caption}
           </Text>
         )}
+        <Text style={styles.time}>{timeAgo(post.date)}</Text>
       </View>
     </View>
   );
@@ -191,72 +187,50 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
 export default PostCard;
 
 const useStyles = makeStyles((COLORS) => ({
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    padding: 12,
-    marginHorizontal: 12,
+  // No box around the post: the photo runs edge to edge, like the big feed apps
+  post: {
+    paddingBottom: 6,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   authorPress: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
   },
   authorPressed: {
     opacity: 0.6,
   },
   avatarRing: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     padding: 2,
   },
   avatar: {
     flex: 1,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor: COLORS.surface,
+    borderColor: COLORS.background,
     backgroundColor: COLORS.surfacePressed,
   },
-  author: {
-    flex: 1,
-    marginLeft: 10,
-  },
   username: {
+    flexShrink: 1,
     color: COLORS.text,
     fontSize: 15,
     fontWeight: "700",
   },
-  location: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    marginTop: 2,
-  },
-  locationText: {
-    flexShrink: 1,
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  time: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginLeft: 8,
-  },
   optionsButton: {
     marginLeft: 8,
   },
-  // The post's shape (4:5 up to 1.91:1, set inline) lives on the wrapper and the
-  // photo fills it, so the rounded corners always clip the photo itself
+  // The post's shape (4:5 up to 1.91:1, set inline); full screen width
   imageWrap: {
     width: "100%",
-    marginTop: 10,
-    borderRadius: 16,
-    overflow: "hidden",
     backgroundColor: COLORS.surfacePressed,
   },
   image: {
@@ -266,35 +240,56 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Leaves room for the photo dots in the middle
+  placeTagShort: {
+    maxWidth: "38%",
+  },
+  placeTag: {
+    position: "absolute",
+    left: 12,
+    bottom: 12,
+    maxWidth: "75%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 5,
+    paddingLeft: 8,
+    paddingRight: 11,
+    borderRadius: 14,
+    backgroundColor: "rgba(17, 16, 20, 0.55)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255, 255, 255, 0.25)",
+  },
+  placeTagText: {
+    flexShrink: 1,
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+  },
   burst: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },
-  footer: {
-    marginTop: 10,
-    gap: 8,
+  burstShadow: {
+    textShadowColor: "rgba(0, 0, 0, 0.35)",
+    textShadowRadius: 12,
   },
-  likePill: {
+  footer: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    gap: 6,
+  },
+  likeRow: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.surfacePressed,
-    borderRadius: 20,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-  },
-  likePillActive: {
-    backgroundColor: "rgba(244, 63, 94, 0.15)",
+    gap: 8,
   },
   likeCount: {
     color: COLORS.text,
     fontSize: 14,
-    fontWeight: "700",
-  },
-  likeCountActive: {
-    color: COLORS.like,
+    fontWeight: "800",
   },
   caption: {
     color: COLORS.text,
@@ -302,6 +297,10 @@ const useStyles = makeStyles((COLORS) => ({
     lineHeight: 20,
   },
   captionUser: {
-    fontWeight: "700",
+    fontWeight: "800",
+  },
+  time: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
   },
 }));

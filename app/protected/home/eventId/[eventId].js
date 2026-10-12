@@ -1,4 +1,4 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -16,6 +16,7 @@ import InterestCheck from "../../../../components/InterestCheck";
 import SegmentedTabs from "../../../../components/SegmentedTabs";
 import { api, getSession } from "../../../../lib/api";
 import { eventStart, formatEventTime, parseEventTime } from "../../../../lib/format";
+import { musicIcon, musicLabel } from "../../../../lib/preferences";
 import { interests } from "../../../../lib/toggles";
 import { useI18n } from "../../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
@@ -60,6 +61,7 @@ export default function EventDetail() {
             images: eventData.photo_id ? [eventData.photo_id] : [],
             goingCount: eventData.going_count ?? 0,
             wasInterested: !!eventData.is_interested,
+            music: eventData.music ?? [],
           });
           setError(null);
 
@@ -201,6 +203,25 @@ export default function EventDetail() {
                 </Text>
               </View>
             </View>
+            {/* The music the event will have */}
+            {event.music.length > 0 && (
+              <View style={[styles.infoRow, styles.infoRowDivider]}>
+                <View style={styles.infoIcon}>
+                  <MaterialIcons name="music-note" size={20} color={COLORS.accent} />
+                </View>
+                <View style={styles.infoText}>
+                  <Text style={styles.infoLabel}>{t("event.music")}</Text>
+                  <View style={styles.musicTags}>
+                    {event.music.map((genre) => (
+                      <View key={genre} style={styles.musicTag}>
+                        <MaterialCommunityIcons name={musicIcon(genre)} size={13} color={COLORS.accent} />
+                        <Text style={styles.musicTagText}>{musicLabel(genre)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
 
           <SegmentedTabs
@@ -320,7 +341,7 @@ const useStyles = makeStyles((COLORS) => ({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: 14,
-    backgroundColor: "rgba(14, 11, 22, 0.9)",
+    backgroundColor: "rgba(17, 16, 20, 0.9)",
     alignItems: "center",
   },
   dateDay: {
@@ -369,7 +390,7 @@ const useStyles = makeStyles((COLORS) => ({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: "rgba(167, 139, 250, 0.12)",
+    backgroundColor: "rgba(255, 61, 129, 0.12)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -386,6 +407,26 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 16,
     fontWeight: "600",
     marginTop: 1,
+  },
+  musicTags: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 5,
+  },
+  musicTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    borderRadius: 12,
+    backgroundColor: COLORS.accentSoft,
+  },
+  musicTagText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: "700",
   },
   sectionCard: {
     backgroundColor: COLORS.surface,

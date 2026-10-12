@@ -6,6 +6,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Linking,
   Modal,
   Platform,
@@ -19,6 +20,7 @@ import {
 import MapView, { Marker } from "react-native-maps";
 import { api } from "../../lib/api";
 import { translate, useI18n } from "../../lib/i18n";
+import { usePlan } from "../../lib/plan";
 import { VENUE_TYPES, venueTypeIcon, venueTypeLabel } from "../../lib/venueTypes";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 
@@ -41,12 +43,12 @@ const MAX_DISTANCE = 26; // slider's last step means "any distance"
 
 // Dark map for Google Maps (Android) in dark mode; iOS follows userInterfaceStyle
 const DARK_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#16121F" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8C85A3" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#16121F" }] },
+  { elementType: "geometry", stylers: [{ color: "#18171C" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#8F8C97" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#18171C" }] },
   { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#262036" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#332B47" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2A2830" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#34323B" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#0e1626" }] },
 ];
@@ -160,6 +162,9 @@ export default function Maps() {
   const [maxDistance, setMaxDistance] = useState(MAX_DISTANCE);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const plan = usePlan();
+  // Largest radius the slider allows on this plan (null = any)
+  const distanceCap = plan.limits?.distance_km ?? null;
 
   // ── Data ──
 
@@ -223,7 +228,10 @@ export default function Maps() {
 
   // ── Filtering ──
 
-  const distanceLimited = location && maxDistance < MAX_DISTANCE;
+  // Free plan: never more than its cap (5 km), and that's also the default
+  const defaultDistance = distanceCap ?? MAX_DISTANCE;
+  const distance = Math.min(maxDistance, defaultDistance);
+  const distanceLimited = location && distance < MAX_DISTANCE;
 
   const visibleVenues = useMemo(() => {
     if (!venues) return [];
@@ -244,13 +252,14 @@ export default function Maps() {
         return false;
       }
       if (minRating > 0 && !(venue.ratingAvg >= minRating)) return false;
-      if (distanceLimited && distanceKm(location, venue.coordinate) > maxDistance) return false;
+      if (distanceLimited && distanceKm(location, venue.coordinate) > distance) return false;
       return true;
     });
-  }, [venues, searchQuery, selectedTypes, minRating, distanceLimited, location, maxDistance]);
+  }, [venues, searchQuery, selectedTypes, minRating, distanceLimited, location, distance]);
 
+  // The plan's default distance doesn't count as a filter the user set
   const activeFilterCount =
-    selectedTypes.length + (minRating > 0 ? 1 : 0) + (distanceLimited ? 1 : 0);
+    selectedTypes.length + (minRating > 0 ? 1 : 0) + (location && distance < defaultDistance ? 1 : 0);
 
   const selectedVenue = visibleVenues.find((venue) => venue.id === selectedId) ?? null;
 
@@ -287,7 +296,12 @@ export default function Maps() {
         toolbarEnabled={false}
         userInterfaceStyle={scheme}
         customMapStyle={Platform.OS === "android" && scheme === "dark" ? DARK_MAP_STYLE : undefined}
-        onPress={() => setSelectedId(null)}
+        // Touching or dragging the map closes the search keyboard
+        onPress={() => {
+          Keyboard.dismiss();
+          setSelectedId(null);
+        }}
+        onPanDrag={Keyboard.dismiss}
       >
         {visibleVenues.map((venue) => {
           const selected = venue.id === selectedId;
@@ -298,6 +312,7 @@ export default function Maps() {
               coordinate={venue.coordinate}
               onPress={(e) => {
                 e.stopPropagation();
+                Keyboard.dismiss();
                 selectVenue(venue);
               }}
               tracksViewChanges={false}
@@ -324,6 +339,7 @@ export default function Maps() {
               selectionColor={COLORS.accent}
               autoCorrect={false}
               returnKeyType="search"
+              onSubmitEditing={Keyboard.dismiss}
             />
             {!!searchQuery && (
               <Pressable onPress={() => setSearchQuery("")} hitSlop={10} accessibilityLabel={t("common.clearSearch")}>
@@ -538,15 +554,16 @@ export default function Maps() {
               <View style={styles.distanceHeader}>
                 <Text style={styles.sectionLabel}>{t("map.distance")}</Text>
                 <Text style={styles.distanceValue}>
-                  {maxDistance >= MAX_DISTANCE ? t("map.anyDistance") : t("map.within", { value: maxDistance })}
+                  {distance >= MAX_DISTANCE ? t("map.anyDistance") : t("map.within", { value: distance })}
                 </Text>
               </View>
+              {/* Free plan: radius up to 5 km */}
               <Slider
                 style={styles.slider}
                 minimumValue={1}
-                maximumValue={MAX_DISTANCE}
+                maximumValue={defaultDistance}
                 step={1}
-                value={maxDistance}
+                value={distance}
                 onValueChange={setMaxDistance}
                 disabled={!location}
                 minimumTrackTintColor={COLORS.accent}
@@ -555,6 +572,19 @@ export default function Maps() {
               />
               {!location && (
                 <Text style={styles.hint}>{t("map.distanceNeedsLocation")}</Text>
+              )}
+              {!!location && distanceCap != null && (
+                <Pressable
+                  onPress={() => {
+                    setFiltersOpen(false);
+                    setTimeout(() => router.push({ pathname: "/paywall", params: { feature: "distance" } }), 350);
+                  }}
+                  style={styles.plusHint}
+                  accessibilityRole="button"
+                >
+                  <MaterialIcons name="lock" size={14} color={COLORS.accent} />
+                  <Text style={styles.plusHintText}>{t("map.moreDistancePlus", { km: distanceCap })}</Text>
+                </Pressable>
               )}
             </ScrollView>
 
@@ -645,7 +675,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
   },
   filterBadgeText: {
-    color: COLORS.onAccent,
+    color: COLORS.background, // opposite of the badge (COLORS.text) in both themes
     fontSize: 11,
     fontWeight: "800",
   },
@@ -662,7 +692,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(167, 139, 250, 0.45)",
+    borderColor: "rgba(255, 61, 129, 0.45)",
     backgroundColor: COLORS.surface,
     paddingVertical: 7,
     paddingHorizontal: 12,
@@ -938,6 +968,19 @@ const useStyles = makeStyles((COLORS) => ({
   hint: {
     color: COLORS.textSecondary,
     fontSize: 13,
+  },
+  plusHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    alignSelf: "flex-start",
+    marginTop: 2,
+    paddingVertical: 4,
+  },
+  plusHintText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: "700",
   },
   applyButton: {
     marginHorizontal: 20,

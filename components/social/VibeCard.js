@@ -1,20 +1,84 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { formatEventTime } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { musicIcon, musicLabel, placeIcon, placeLabel } from "../../lib/preferences";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 
-const DETAILS_MAX = 0.36; // the scrolling details take at most this share of the card
+const DETAILS_MAX = 0.36; // the opened details take at most this share of the card
+const CHIP_GAP = 6;
+
+/**
+ * One line of chips: as many as fit the width, then a "+N" chip for the rest
+ * (never a second line). Chips are measured invisibly first, so the count fits
+ * every screen size and language.
+ *   onHidden(n): how many are behind "+N"
+ */
+function OneLineChips({ items, renderChip, renderMore, onHidden }) {
+  const styles = useStyles();
+  const [rowWidth, setRowWidth] = useState(0);
+  const [widths, setWidths] = useState({}); // item → chip width
+  const [moreWidth, setMoreWidth] = useState(0);
+  const measured = rowWidth > 0 && moreWidth > 0 && items.every((key) => widths[key] != null);
+
+  let count = items.length;
+  if (measured) {
+    let used = 0;
+    count = 0;
+    for (let i = 0; i < items.length; i++) {
+      const width = widths[items[i]] + (i > 0 ? CHIP_GAP : 0);
+      // Leave room for "+N" unless this is the last chip
+      const reserve = i < items.length - 1 ? CHIP_GAP + moreWidth : 0;
+      if (used + width + reserve > rowWidth) break;
+      used += width;
+      count = i + 1;
+    }
+    count = Math.max(1, count); // at least one (it shortens with "…" if needed)
+  }
+  const hidden = measured ? items.length - count : 0;
+
+  useEffect(() => {
+    onHidden?.(hidden);
+  }, [hidden, onHidden]);
+
+  return (
+    <View style={styles.oneLine} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+      {/* Invisible copy, only for measuring */}
+      <View style={styles.measure} pointerEvents="none">
+        {items.map((key) => (
+          <View
+            key={key}
+            onLayout={(e) => {
+              const width = e.nativeEvent.layout.width;
+              setWidths((prev) => (prev[key] === width ? prev : { ...prev, [key]: width }));
+            }}
+          >
+            {renderChip(key)}
+          </View>
+        ))}
+        <View onLayout={(e) => setMoreWidth(e.nativeEvent.layout.width)}>{renderMore(items.length)}</View>
+      </View>
+      <View style={[styles.chipsLine, !measured && styles.hidden]}>
+        {items.slice(0, count).map((key) => (
+          <View key={key} style={styles.chipSlot}>
+            {renderChip(key)}
+          </View>
+        ))}
+        {hidden > 0 && renderMore(hidden)}
+      </View>
+    </View>
+  );
+}
 
 /**
  * A person in Discover. The photo fills the whole card top to bottom (a wider
  * photo loses a little at the sides, never leaves a gap). Name and taste match
- * sit at the top; plans and taste sit at the bottom in a see-through box that
- * scrolls on its own.
+ * sit at the top; plans and taste sit at the bottom as a short see-through
+ * preview (whole items only) with "See more", which opens everything
+ * (scrolling on its own) and turns into "Show less".
  * Tap the right / left half of the photo to flip through photos.
  */
 export default function VibeCard({ person }) {
@@ -23,6 +87,10 @@ export default function VibeCard({ person }) {
   const styles = useStyles();
   const [photoIndex, setPhotoIndex] = useState(0);
   const [card, setCard] = useState({ width: 0, height: 0 });
+  const [expanded, setExpanded] = useState(false); // details opened with "See more"
+  // Chips that didn't fit on the folded one-line rows (they're behind "+N")
+  const [hiddenMusic, setHiddenMusic] = useState(0);
+  const [hiddenPlaces, setHiddenPlaces] = useState(0);
   const photos = [person.profile_photo, ...(person.photos ?? [])].filter(Boolean);
   const photo = photos[photoIndex];
 
@@ -38,18 +106,83 @@ export default function VibeCard({ person }) {
   const places = sortShared(person.venue_types ?? [], person.shared_venue_types ?? []);
   const event = person.shared_events?.[0];
 
-  const chips = (list, shared, icon, label) => (
-    <View style={styles.chips}>
-      {list.map((key) => {
-        const isShared = shared?.includes(key);
-        return (
-          <View key={key} style={[styles.chip, isShared && styles.chipShared]}>
-            <MaterialCommunityIcons name={icon(key)} size={13} color="#FFFFFF" />
-            <Text style={styles.chipText}>{label(key)}</Text>
-          </View>
-        );
-      })}
+  // Folded: one plan row and the first few chips per group, all shown whole
+  const plans = [
+    event && { key: "event", icon: "event-available", text: t("discover.bothGoing", { title: event.title, when: formatEventTime(event.starts_at) }) },
+    person.shared_venues?.length > 0 && {
+      key: "venues",
+      icon: "place",
+      text: t("discover.bothLike", { venues: person.shared_venues.map((v) => v.title).join(", ") }),
+    },
+  ].filter(Boolean);
+  const hasMore = plans.length > 1 || hiddenMusic > 0 || hiddenPlaces > 0;
+  const shownPlans = expanded ? plans : plans.slice(0, 1);
+
+  const chip = (key, shared, icon, label) => {
+    const isShared = shared?.includes(key);
+    return (
+      <View style={[styles.chip, isShared && styles.chipShared]}>
+        <MaterialCommunityIcons name={icon(key)} size={13} color="#FFFFFF" />
+        <Text style={styles.chipText} numberOfLines={1}>
+          {label(key)}
+        </Text>
+      </View>
+    );
+  };
+  const moreChip = (count) => (
+    <View style={styles.chip}>
+      <Text style={styles.chipText}>+{count}</Text>
     </View>
+  );
+
+  // Folded: one line, as many chips as fit, then "+N". Opened: all of them.
+  const chips = (list, shared, icon, label, onHidden) =>
+    expanded ? (
+      <View style={styles.chips}>
+        {list.map((key) => (
+          <View key={key}>{chip(key, shared, icon, label)}</View>
+        ))}
+      </View>
+    ) : (
+      <OneLineChips
+        items={list}
+        renderChip={(key) => chip(key, shared, icon, label)}
+        renderMore={moreChip}
+        onHidden={onHidden}
+      />
+    );
+
+  // Plans and taste (a short preview, or everything after "See more")
+  const details = (
+    <>
+      {shownPlans.map((plan) => (
+        <View key={plan.key} style={styles.infoRow}>
+          <MaterialIcons name={plan.icon} size={16} color={COLORS.accentPink} />
+          <Text style={styles.infoText} numberOfLines={expanded ? 3 : 1}>
+            {plan.text}
+          </Text>
+        </View>
+      ))}
+
+      {music.length > 0 && (
+        <View style={styles.group}>
+          <View style={styles.groupHeader}>
+            <MaterialCommunityIcons name="music-note" size={14} color={COLORS.accent} />
+            <Text style={styles.groupLabel}>{t("discover.music")}</Text>
+          </View>
+          {chips(music, person.shared_music, musicIcon, musicLabel, setHiddenMusic)}
+        </View>
+      )}
+      {places.length > 0 && (
+        <View style={styles.group}>
+          <View style={styles.groupHeader}>
+            <MaterialCommunityIcons name="map-marker-outline" size={14} color={COLORS.accent} />
+            <Text style={styles.groupLabel}>{t("discover.places")}</Text>
+          </View>
+          {chips(places, person.shared_venue_types, placeIcon, placeLabel, setHiddenPlaces)}
+        </View>
+      )}
+    </>
   );
 
   return (
@@ -106,50 +239,35 @@ export default function VibeCard({ person }) {
         </View>
       </View>
 
-      {/* See-through details at the bottom, scrolling on their own */}
+      {/* See-through details at the bottom: a short preview with "See more";
+          opened, everything shows (scrolling on its own) with "Show less" */}
       <View style={styles.overlay}>
-        <ScrollView
-          style={{ maxHeight: card.height * DETAILS_MAX }}
-          contentContainerStyle={styles.details}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
-        >
-          {!!event && (
-            <View style={styles.infoRow}>
-              <MaterialIcons name="event-available" size={16} color={COLORS.accentPink} />
-              <Text style={styles.infoText} numberOfLines={2}>
-                {t("discover.bothGoing", { title: event.title, when: formatEventTime(event.starts_at) })}
-              </Text>
-            </View>
-          )}
-          {person.shared_venues?.length > 0 && (
-            <View style={styles.infoRow}>
-              <MaterialIcons name="place" size={16} color={COLORS.accentPink} />
-              <Text style={styles.infoText} numberOfLines={2}>
-                {t("discover.bothLike", { venues: person.shared_venues.map((v) => v.title).join(", ") })}
-              </Text>
-            </View>
-          )}
-
-          {music.length > 0 && (
-            <View style={styles.group}>
-              <View style={styles.groupHeader}>
-                <MaterialCommunityIcons name="music-note" size={14} color={COLORS.accent} />
-                <Text style={styles.groupLabel}>{t("discover.music")}</Text>
-              </View>
-              {chips(music, person.shared_music, musicIcon, musicLabel)}
-            </View>
-          )}
-          {places.length > 0 && (
-            <View style={styles.group}>
-              <View style={styles.groupHeader}>
-                <MaterialCommunityIcons name="map-marker-outline" size={14} color={COLORS.accent} />
-                <Text style={styles.groupLabel}>{t("discover.places")}</Text>
-              </View>
-              {chips(places, person.shared_venue_types, placeIcon, placeLabel)}
-            </View>
-          )}
-        </ScrollView>
+        {expanded ? (
+          <ScrollView
+            style={{ maxHeight: card.height * DETAILS_MAX }}
+            contentContainerStyle={styles.details}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            {details}
+          </ScrollView>
+        ) : (
+          <View style={styles.details} pointerEvents="none">
+            {details}
+          </View>
+        )}
+        {hasMore && (
+          <Pressable
+            onPress={() => setExpanded((open) => !open)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.seeMore, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+          >
+            <Text style={styles.seeMoreText}>{expanded ? t("discover.showLess") : t("discover.seeMore")}</Text>
+            <MaterialIcons name={expanded ? "expand-less" : "expand-more"} size={18} color="#FFFFFF" />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -159,7 +277,7 @@ const useStyles = makeStyles((COLORS) => ({
   card: {
     flex: 1,
     borderRadius: 26,
-    backgroundColor: "#0E0B16",
+    backgroundColor: "#111014",
     overflow: "hidden",
   },
   noPhoto: {
@@ -220,7 +338,7 @@ const useStyles = makeStyles((COLORS) => ({
     borderRadius: 15,
     borderWidth: 1.5,
     borderColor: COLORS.accentPink,
-    backgroundColor: "rgba(14, 11, 22, 0.7)",
+    backgroundColor: "rgba(17, 16, 20, 0.7)",
   },
   matchText: {
     color: "#FFFFFF",
@@ -235,6 +353,26 @@ const useStyles = makeStyles((COLORS) => ({
   },
   details: {
     gap: 8,
+  },
+  seeMore: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 2,
+    marginTop: 6,
+    paddingVertical: 4,
+    paddingLeft: 10,
+    paddingRight: 6,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  seeMoreText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  pressed: {
+    opacity: 0.7,
   },
   infoRow: {
     flexDirection: "row",
@@ -270,7 +408,31 @@ const useStyles = makeStyles((COLORS) => ({
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: CHIP_GAP,
+  },
+  // One-line rows (folded card)
+  oneLine: {
+    overflow: "hidden",
+  },
+  measure: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: 2000, // wide enough that nothing gets squeezed while measuring
+    flexDirection: "row",
+    alignItems: "flex-start",
+    opacity: 0,
+  },
+  chipsLine: {
+    flexDirection: "row",
+    flexWrap: "nowrap",
+    gap: CHIP_GAP,
+  },
+  chipSlot: {
+    flexShrink: 1,
+  },
+  hidden: {
+    opacity: 0,
   },
   chip: {
     flexDirection: "row",
@@ -288,6 +450,7 @@ const useStyles = makeStyles((COLORS) => ({
     borderColor: COLORS.accent,
   },
   chipText: {
+    flexShrink: 1,
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "600",

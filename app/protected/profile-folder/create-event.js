@@ -4,8 +4,11 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, Modal, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, Modal, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import PreferencePicker from '../../../components/PreferencePicker';
 import { API_URL, api, getSession } from '../../../lib/api';
+import { EVENT_MUSIC_MAX, MUSIC_GENRES, musicLabel } from '../../../lib/preferences';
 import { formatClock } from '../../../lib/format';
 import { translate, useI18n } from '../../../lib/i18n';
 import { makeStyles, useTheme } from '../../../lib/theme-context';
@@ -69,6 +72,7 @@ export default function CreateEvent() {
     ...toParts(defaultStart()),
     photo_uri: null,
     photo_id: null,
+    music: [], // the event's music styles (1–EVENT_MUSIC_MAX)
   }));
   // When editing, the start time is only sent if it was changed
   const [originalStart, setOriginalStart] = useState(null);
@@ -112,6 +116,7 @@ export default function CreateEvent() {
           ...toParts(startDate),
           photo_uri: data.photo_id || null,
           photo_id: data.photo_id ? data.photo_id.replace(`${API_URL}/images/`, '') : null,
+          music: data.music ?? [],
         });
       } catch (error) {
         console.error('Fetch event error:', error.message);
@@ -165,6 +170,10 @@ export default function CreateEvent() {
       Alert.alert(t('common.error'), t('createEvent.missingFields'));
       return;
     }
+    if (form.music.length === 0) {
+      Alert.alert(t('common.error'), t('createEvent.musicRequired'));
+      return;
+    }
     const startsAt = fromParts(form).toISOString();
     const startChanged = startsAt !== originalStart;
     if (startChanged && new Date(startsAt) < new Date()) {
@@ -188,6 +197,7 @@ export default function CreateEvent() {
         title: form.title,
         about: form.about,
         photo_id,
+        music: form.music,
         // Unchanged start time isn't re-sent (an event that already started can still be edited)
         ...(startChanged ? { starts_at: startsAt } : {}),
       };
@@ -205,6 +215,8 @@ export default function CreateEvent() {
         t('common.error'),
         error.code === 'starts_at_past'
           ? t('createEvent.inPast')
+          : error.code === 'music_count'
+            ? t('createEvent.musicRequired')
           : error.status === 0
             ? (isEditing ? t('createEvent.updateNetworkError') : t('createEvent.createNetworkError'))
             : error.message || (isEditing ? t('createEvent.updateFailed') : t('createEvent.createFailed'))
@@ -217,12 +229,6 @@ export default function CreateEvent() {
     saveRef.current = handleSave;
   });
 
-  const handleOutsidePress = () => {
-    Keyboard.dismiss();
-    setShowDateModal(false);
-    setShowTimeModal(false);
-  };
-
   // 12-hour pickers (English): hour 1–12 + AM/PM; 24-hour: 0–23
   const hour12 = form.hour % 12 || 12;
   const period = form.hour < 12 ? 'AM' : 'PM';
@@ -230,8 +236,14 @@ export default function CreateEvent() {
     setForm((prev) => ({ ...prev, hour: (Number(value) % 12) + (nextPeriod === 'PM' ? 12 : 0) }));
 
   return (
-    <TouchableWithoutFeedback onPress={handleOutsidePress}>
-      <View style={styles.container}>
+    // Scrolls the field being typed in to just above the keyboard; tapping outside
+    // a field closes the keyboard
+    <KeyboardAwareScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
+    >
         <Text style={styles.header}>{t('createEvent.eventTitle')}</Text>
         <TextInput
           style={styles.input}
@@ -250,6 +262,17 @@ export default function CreateEvent() {
           maxLength={2000}
           placeholderTextColor={COLORS.placeholder}
           multiline
+        />
+        {/* The music the event will have: shown on its card and used by the events filter */}
+        <PreferencePicker
+          title={t('createEvent.music')}
+          hint={t('createEvent.musicHint', { max: EVENT_MUSIC_MAX })}
+          options={MUSIC_GENRES}
+          label={musicLabel}
+          selected={form.music}
+          onChange={(music) => setForm((prev) => ({ ...prev, music }))}
+          min={1}
+          max={EVENT_MUSIC_MAX}
         />
         <Text style={styles.header}>{t('createEvent.dateAndTime')}</Text>
         <View style={styles.timeContainer}>
@@ -390,15 +413,17 @@ export default function CreateEvent() {
             </View>
           </TouchableWithoutFeedback>
         </Modal>
-      </View>
-    </TouchableWithoutFeedback>
+    </KeyboardAwareScrollView>
   );
 }
 
 const useStyles = makeStyles((COLORS) => ({
-  container: {
+  scroll: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  container: {
+    flexGrow: 1,
     padding: 20,
   },
   header: {

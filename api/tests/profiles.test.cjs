@@ -27,6 +27,29 @@ module.exports = async ({ call, check, sleep, uploadImage, registerUser, registe
   const venuePost = (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_id: await uploadImage(V.token), post_text: "Tonight!" } })).data;
   check("venue posts aren't affected by this rule", (await call("/api/posts", { token: A.token })).data.some((p) => p.id === venuePost.id), true);
 
+  // ── Posts with several photos (up to 3) ──
+  const three = [await uploadImage(V.token), await uploadImage(V.token), await uploadImage(V.token)];
+  const multi = (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_ids: three } })).data;
+  const multiInFeed = (await call(`/api/posts?user_id=${V.userId}`, { token: A.token })).data.find((p) => p.id === multi.id);
+  check("post with 3 photos: all of them, in order", [multiInFeed.post_images.length, multiInFeed.post_image === multiInFeed.post_images[0]], [3, true]);
+  const oldStyle = (await call(`/api/posts?user_id=${V.userId}`, { token: A.token })).data.find((p) => p.id === venuePost.id);
+  check("one-photo posts list that one photo", oldStyle.post_images.length, 1);
+  const four = [...three, await uploadImage(V.token)];
+  check("4 photos → too_many_photos", (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_ids: four } })).data.code, "too_many_photos");
+  check("someone else's photo → refused", (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_ids: [three[0], photo] } })).status, 400);
+  check("deleting the post works", (await call(`/api/posts/${multi.id}`, { method: "DELETE", token: V.token })).status, 200);
+
+  // ── Feed pages (10 at a time, then "before" the last one) ──
+  for (let i = 0; i < 4; i++) {
+    await call("/api/posts", { method: "POST", token: A.token, body: { user_id: A.userId, photo_ids: [await uploadImage(A.token)] } });
+  }
+  const all = (await call("/api/posts", { token: A.token })).data;
+  const page1 = (await call("/api/posts?limit=2", { token: A.token })).data;
+  const page2 = (await call(`/api/posts?limit=2&before=${page1[1].id}`, { token: A.token })).data;
+  check("page 1: the newest 2", page1.map((p) => p.id), all.slice(0, 2).map((p) => p.id));
+  check("page 2: the next ones", page2.map((p) => p.id), all.slice(2, 4).map((p) => p.id));
+  check("limit is capped at 50", (await call("/api/posts?limit=500", { token: A.token })).data.length <= 50, true);
+
   // ── Music and place preferences (3–10 each, part of a complete profile) ──
   const P = await registerUser("pp", { complete: false });
   const setPrefs = (body) => call(`/api/user/${P.userId}`, { method: "PUT", token: P.token, body });

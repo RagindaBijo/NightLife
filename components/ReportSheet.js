@@ -2,9 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -75,11 +74,17 @@ export default function ReportSheet({ target, onClose }) {
         : t("report.titleUser", { name: target?.name ?? "" });
 
   return (
-    <Modal visible={!!target} transparent animationType="fade" onRequestClose={close}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+    // Translucent bars: on Android the sheet then covers the whole screen, so the
+    // keyboard can be followed exactly (the sheet rides on top of it)
+    <Modal
+      visible={!!target}
+      transparent
+      animationType="fade"
+      onRequestClose={close}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <View style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} />
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>

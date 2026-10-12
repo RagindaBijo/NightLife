@@ -55,8 +55,7 @@
       ]
     ],
     "locales": {
-      "ka": "./languages/ka.json",
-      "ru": "./languages/ru.json"
+      "ka": "./languages/ka.json"
     }
   }
 }

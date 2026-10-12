@@ -5,7 +5,8 @@
  *   • a Discover match (both swiped right),
  *   • an accepted "request to chat",
  *   • or they follow each other.
- * A chat lasts CHAT_HOURS. When it ends, the connection ends too: matched or
+ * A chat lasts 24 h (72 h if either person has Plus; a Plus member can also
+ * "keep" up to 3 chats so they don't expire). When it ends, the connection ends too: matched or
  * requested pairs have to connect again (mutual followers can just start a new chat).
  * Venues can't chat. Blocking ends everything between two people.
  */
@@ -15,17 +16,26 @@ import {
   HttpError,
   NOT_BLOCKED_SQL,
   ageFrom,
+  chatHoursFor,
+  dayStartIso,
+  getPlan,
   isBlockedEitherWay,
   json,
   limitText,
+  logUsage,
   parseId,
+  planLimits,
   readJson,
+  requireDailyAllowance,
+  requireFeature,
   requireUser,
   toImageUrl,
   upcomingCutoff,
 } from "./shared.js";
 
-export const CHAT_HOURS = 24; // Free plan; Plus will get 48
+// Chat length comes from the plans (24 h Free, 72 h if either person has Plus);
+// see PLAN_LIMITS / chatHoursFor in shared.js
+const KEPT_UNTIL = "9999-12-31T00:00:00.000Z"; // a kept chat's expires_at
 const ADULT_AGE = 18;
 const PASS_HIDE_DAYS = 7; // a left swipe hides that person for a week
 const DECLINE_QUIET_DAYS = 7; // after a decline, new requests are silently ignored
@@ -167,7 +177,8 @@ export function deleteSocialDataStatements(db, userId) {
 async function createChat(db, a, b, source) {
   const [x, y] = pair(a, b);
   const created = new Date();
-  const expires = new Date(created.getTime() + CHAT_HOURS * 3600 * 1000);
+  const hours = await chatHoursFor(db, a, b);
+  const expires = new Date(created.getTime() + hours * 3600 * 1000);
   const results = await db.batch([
     ...endConnectionStatements(db, a, b),
     db.prepare(
@@ -230,11 +241,6 @@ const PUSH_TEXT = {
     request: ["ჩატის ახალი მოთხოვნა", "{name} გთხოვთ ჩატს."],
     accepted: ["მოთხოვნა მიღებულია", "{name}-მა მიიღო თქვენი ჩატის მოთხოვნა."],
   },
-  ru: {
-    match: ["Это мэтч! 🎉", "Вы и {name} понравились друг другу. Напишите первым!"],
-    request: ["Новый запрос в чат", "{name} хочет пообщаться с вами."],
-    accepted: ["Запрос принят", "{name} принял(а) ваш запрос в чат."],
-  },
 };
 
 /**
@@ -282,6 +288,24 @@ async function broadcast(env, chatId, event) {
   }
 }
 
+/**
+ * Tells a person's open apps that their chats changed (new message, request,
+ * match, chat ended), so the Chat tab badge and chat list refresh right away.
+ * Each person has an "inbox" room: the same kind of Durable Object as a chat
+ * room, named "user:<id>".
+ */
+async function notifyInbox(env, userId) {
+  try {
+    const inbox = env.CHAT_ROOMS.get(env.CHAT_ROOMS.idFromName(`user:${userId}`));
+    await inbox.fetch("https://chat-room/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ type: "inbox" }),
+    });
+  } catch (err) {
+    console.error("Inbox notify failed:", err?.message);
+  }
+}
+
 // ── Routes ───────────────────────────────────────
 
 /**
@@ -303,16 +327,19 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
       .bind(user.userId)
       .first();
     const isUser = me?.user_type === 1;
+    const { plan } = await getPlan(db, user.userId);
     return json({
       is_user: isUser,
       has_birth_date: !!me?.birth_date,
       is_adult: isUser && !!me?.birth_date && ageFrom(me.birth_date) >= ADULT_AGE,
       profile_complete: !!me?.complete,
-      chat_hours: CHAT_HOURS,
+      chat_hours: planLimits(plan).chat_hours,
     });
   }
 
-  // GET /api/chats/unread  – For the Chat tab badge: unread messages + waiting requests.
+  // GET /api/chats/unread  – For the Chat tab badge: how many PEOPLE are waiting on
+  // you, i.e. chats with unread messages (5 messages from one person count as 1)
+  // + waiting chat requests.
   // Answers zeros (instead of an error) for accounts that can't use chat.
   if (route("GET", /^\/api\/chats\/unread$/)) {
     requireUser(user);
@@ -320,7 +347,7 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     const counts = await db
       .prepare(
         `SELECT
-           (SELECT COUNT(*) FROM messages m
+           (SELECT COUNT(DISTINCT m.chat_id) FROM messages m
               JOIN chats c ON c.id = m.chat_id
             WHERE (c.user_a = ? OR c.user_b = ?) AND c.expires_at > ?
               AND m.sender_id != ?
@@ -332,6 +359,17 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
       .bind(user.userId, user.userId, nowIso(), user.userId, user.userId, user.userId, user.userId, user.userId)
       .first();
     return json(counts);
+  }
+
+  // GET /api/me/ws  – Live "your chats changed" signals (WebSocket to your inbox room).
+  // Each signal is just {"type":"inbox"}; the app then re-reads the badge / chat list.
+  if (route("GET", /^\/api\/me\/ws$/)) {
+    const me = await requireAdultUser(db, user);
+    if (request.headers.get("Upgrade") !== "websocket") {
+      return json({ error: "Expected a WebSocket" }, 426);
+    }
+    const inbox = env.CHAT_ROOMS.get(env.CHAT_ROOMS.idFromName(`user:${me.id}`));
+    return inbox.fetch(`https://chat-room/connect?user=${me.id}`, request);
   }
 
   // PUT /api/me/birth-date  – One-time: accounts made before sign-up asked for it
@@ -491,13 +529,16 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     if (await activeChatBetween(db, me.id, targetId)) {
       throw new HttpError(409, "Already chatting", "already_connected");
     }
+    // Free plan: a daily number of Connects (Skips are unlimited)
+    if (like) await requireDailyAllowance(db, me.id, "connect", "connects_per_day");
 
-    await db.prepare(
-      `INSERT INTO swipes (swiper_id, target_id, liked, create_date) VALUES (?, ?, ?, ?)
-       ON CONFLICT (swiper_id, target_id) DO UPDATE SET liked = excluded.liked, create_date = excluded.create_date`,
-    )
-      .bind(me.id, targetId, like ? 1 : 0, nowIso())
-      .run();
+    await db.batch([
+      db.prepare(
+        `INSERT INTO swipes (swiper_id, target_id, liked, create_date) VALUES (?, ?, ?, ?)
+         ON CONFLICT (swiper_id, target_id) DO UPDATE SET liked = excluded.liked, create_date = excluded.create_date`,
+      ).bind(me.id, targetId, like ? 1 : 0, nowIso()),
+      ...(like ? [logUsage(db, me.id, "connect", targetId)] : []),
+    ]);
 
     if (!like) return json({ match: false });
 
@@ -510,8 +551,27 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     // Both swiped right: it's a match
     const chatId = await createChat(db, me.id, targetId, "match");
     const [mine, theirs] = await Promise.all([personCard(db, me.id), personCard(db, targetId)]);
-    ctx.waitUntil(sendPush(env, targetId, { kind: "match", name: mine?.username ?? "" }, { chat_id: chatId }));
+    ctx.waitUntil(
+      Promise.all([
+        sendPush(env, targetId, { kind: "match", name: mine?.username ?? "" }, { chat_id: chatId }),
+        notifyInbox(env, targetId),
+      ]),
+    );
     return json({ match: true, chat_id: chatId, user: theirs });
+  }
+
+  // POST /api/discover/undo  { target_id }  – Plus: take back a Skip, so that
+  // person can be shown (and connected with) again
+  if (route("POST", /^\/api\/discover\/undo$/)) {
+    const me = await requireAdultUser(db, user);
+    await requireFeature(db, me.id, "undo_skip");
+    const targetId = parseId((await readJson(request)).target_id);
+    const result = await db
+      .prepare("DELETE FROM swipes WHERE swiper_id = ? AND target_id = ? AND liked = 0")
+      .bind(me.id, targetId)
+      .run();
+    if (result.meta.changes === 0) throw new HttpError(404, "Nothing to undo", "nothing_to_undo");
+    return json({ undone: targetId });
   }
 
   // POST /api/chat-requests  { to_id }  – "Request to chat" from a profile
@@ -537,11 +597,20 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
       // They already asked me: asking back means yes
       const chatId = await createChat(db, me.id, toId, "request");
       const mine = await personCard(db, me.id);
-      ctx.waitUntil(sendPush(env, toId, { kind: "accepted", name: mine?.username ?? "" }, { chat_id: chatId }));
+      ctx.waitUntil(
+        Promise.all([
+          sendPush(env, toId, { kind: "accepted", name: mine?.username ?? "" }, { chat_id: chatId }),
+          notifyInbox(env, toId),
+        ]),
+      );
       return json({ status: "active", chat_id: chatId });
     }
 
+    // Free plan: a daily number of new requests (taking one back gives it back)
+    await requireDailyAllowance(db, me.id, "chat_request", "chat_requests_per_day");
+
     // Declined recently: look like it worked, but don't bother them again
+    // (it uses up a request like a real one, so the decline stays invisible)
     const declined = await db
       .prepare(
         `SELECT 1 FROM chat_requests WHERE from_id = ? AND to_id = ? AND status = 'declined'
@@ -549,16 +618,43 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
       )
       .bind(me.id, toId, daysAgoIso(DECLINE_QUIET_DAYS))
       .first();
-    if (declined) return json({ status: "requested" });
+    if (declined) {
+      await logUsage(db, me.id, "chat_request", toId).run();
+      return json({ status: "requested" });
+    }
 
-    await db.prepare(
-      "INSERT INTO chat_requests (from_id, to_id, status, create_date) VALUES (?, ?, 'pending', ?)",
-    )
-      .bind(me.id, toId, nowIso())
-      .run();
+    await db.batch([
+      db.prepare(
+        "INSERT INTO chat_requests (from_id, to_id, status, create_date) VALUES (?, ?, 'pending', ?)",
+      ).bind(me.id, toId, nowIso()),
+      logUsage(db, me.id, "chat_request", toId),
+    ]);
     const mine = await personCard(db, me.id);
-    ctx.waitUntil(sendPush(env, toId, { kind: "request", name: mine?.username ?? "" }, { screen: "requests" }));
+    ctx.waitUntil(
+      Promise.all([
+        sendPush(env, toId, { kind: "request", name: mine?.username ?? "" }, { screen: "requests" }),
+        notifyInbox(env, toId),
+      ]),
+    );
     return json({ status: "requested" }, 201);
+  }
+
+  // DELETE /api/chat-requests/to/:userId  – Take back my request to this person.
+  // If it was sent today, today's allowance gets it back.
+  if ((match = route("DELETE", /^\/api\/chat-requests\/to\/([^/]+)$/))) {
+    const me = await requireAdultUser(db, user);
+    const toId = parseId(match[1]);
+    await db.batch([
+      db.prepare("DELETE FROM chat_requests WHERE from_id = ? AND to_id = ? AND status = 'pending'").bind(me.id, toId),
+      // Only the latest of today's entries for this person (one request = one entry)
+      db.prepare(
+        `DELETE FROM usage_log WHERE rowid = (
+           SELECT rowid FROM usage_log WHERE user_id = ? AND kind = 'chat_request' AND target_id = ? AND created_at >= ?
+           ORDER BY created_at DESC LIMIT 1)`,
+      ).bind(me.id, toId, dayStartIso()),
+    ]);
+    ctx.waitUntil(notifyInbox(env, toId));
+    return json({ status: "none" });
   }
 
   // GET /api/chat-requests  – Requests waiting for my answer
@@ -597,7 +693,12 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     await requireReachable(db, me.id, row.from_id);
     const chatId = await createChat(db, me.id, row.from_id, "request");
     const mine = await personCard(db, me.id);
-    ctx.waitUntil(sendPush(env, row.from_id, { kind: "accepted", name: mine?.username ?? "" }, { chat_id: chatId }));
+    ctx.waitUntil(
+      Promise.all([
+        sendPush(env, row.from_id, { kind: "accepted", name: mine?.username ?? "" }, { chat_id: chatId }),
+        notifyInbox(env, row.from_id),
+      ]),
+    );
     return json({ status: "active", chat_id: chatId });
   }
 
@@ -606,7 +707,7 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     const me = await requireAdultUser(db, user);
     const { results } = await db
       .prepare(
-        `SELECT c.id, c.source, c.created_at, c.expires_at,
+        `SELECT c.id, c.source, c.created_at, c.expires_at, c.kept_by,
                 up.id AS user_id, up.username, up.first_name, up.profile_photo,
                 m.body AS last_body, m.sender_id AS last_sender_id, m.create_date AS last_date,
                 (SELECT COUNT(*) FROM messages x
@@ -622,7 +723,14 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
       )
       .bind(me.id, me.id, me.id, me.id, me.id, nowIso(), me.id, me.id)
       .all();
-    return json(results.map((r) => ({ ...r, profile_photo: toImageUrl(r.profile_photo) })));
+    return json(
+      results.map(({ kept_by, ...r }) => ({
+        ...r,
+        profile_photo: toImageUrl(r.profile_photo),
+        kept: kept_by != null, // kept chats don't expire
+        kept_by_me: kept_by === me.id,
+      })),
+    );
   }
 
   // POST /api/chats  { user_id }  – Start a chat with someone who follows you back
@@ -635,7 +743,9 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     if (!(await isMutualFollow(db, me.id, otherId))) {
       throw new HttpError(403, "You need to connect first", "not_connected");
     }
-    return json({ chat_id: await createChat(db, me.id, otherId, "follow") }, 201);
+    const chatId = await createChat(db, me.id, otherId, "follow");
+    ctx.waitUntil(notifyInbox(env, otherId));
+    return json({ chat_id: chatId }, 201);
   }
 
   // Routes for one chat: check I'm in it and it hasn't ended
@@ -645,7 +755,9 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     route("POST", /^\/api\/chats\/([^/]+)\/messages$/) ||
     route("PUT", /^\/api\/chats\/([^/]+)\/read$/) ||
     route("DELETE", /^\/api\/chats\/([^/]+)$/) ||
-    route("GET", /^\/api\/chats\/([^/]+)\/ws$/);
+    route("GET", /^\/api\/chats\/([^/]+)\/ws$/) ||
+    route("PUT", /^\/api\/chats\/([^/]+)\/keep$/) ||
+    route("DELETE", /^\/api\/chats\/([^/]+)\/keep$/);
   if (!chatRoute) return handlePushToken({ request, env, user, route });
 
   const me = await requireAdultUser(db, user);
@@ -666,8 +778,42 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
       source: chat.source,
       created_at: chat.created_at,
       expires_at: chat.expires_at,
+      kept: chat.kept_by != null,
+      kept_by_me: chat.kept_by === me.id,
       user: await personCard(db, otherId),
     });
+  }
+
+  // PUT /api/chats/:id/keep  – Plus: keep this chat (it stops expiring), up to
+  //   PLAN_LIMITS.plus.kept_chats at a time
+  // DELETE /api/chats/:id/keep – stop keeping it: a normal countdown starts again
+  if (/\/keep$/.test(new URL(request.url).pathname)) {
+    if (method === "PUT") {
+      const plan = await requireFeature(db, me.id, "keep_chats");
+      if (chat.kept_by != null) return json({ kept: true, kept_by_me: chat.kept_by === me.id });
+      const { n } = await db
+        .prepare("SELECT COUNT(*) AS n FROM chats WHERE kept_by = ? AND expires_at > ?")
+        .bind(me.id, nowIso())
+        .first();
+      const limit = planLimits(plan).kept_chats;
+      if (n >= limit) {
+        const err = new HttpError(403, "You're keeping as many chats as you can", "kept_limit");
+        err.extra = { limit };
+        throw err;
+      }
+      await db.prepare("UPDATE chats SET kept_by = ?, expires_at = ? WHERE id = ?")
+        .bind(me.id, KEPT_UNTIL, chatId)
+        .run();
+      ctx.waitUntil(notifyInbox(env, otherId));
+      return json({ kept: true, kept_by_me: true, expires_at: KEPT_UNTIL });
+    }
+    // Only the person who kept it can stop keeping it
+    if (chat.kept_by !== me.id) return json({ kept: chat.kept_by != null, kept_by_me: false });
+    const hours = await chatHoursFor(db, me.id, otherId);
+    const expires = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+    await db.prepare("UPDATE chats SET kept_by = NULL, expires_at = ? WHERE id = ?").bind(expires, chatId).run();
+    ctx.waitUntil(notifyInbox(env, otherId));
+    return json({ kept: false, kept_by_me: false, expires_at: expires });
   }
 
   // GET /api/chats/:id/ws  – Live updates (WebSocket to the chat's room)
@@ -716,6 +862,7 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     ctx.waitUntil(
       Promise.all([
         broadcast(env, chatId, { type: "message", message }),
+        notifyInbox(env, otherId),
         sendPush(
           env,
           otherId,
@@ -741,7 +888,7 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
 
   // DELETE /api/chats/:id  – End the chat now (the connection ends too)
   await db.batch(endConnectionStatements(db, me.id, otherId));
-  ctx.waitUntil(broadcast(env, chatId, { type: "ended" }));
+  ctx.waitUntil(Promise.all([broadcast(env, chatId, { type: "ended" }), notifyInbox(env, otherId)]));
   return json({ success: true });
 }
 
@@ -779,6 +926,21 @@ async function handlePushToken({ request, env, user, route }) {
 export async function cleanUpExpiredChats(env) {
   const db = env.DB;
   const now = nowIso();
+
+  // Kept chats whose keeper no longer has Plus go back to a normal countdown
+  // (24 h from now, so nobody loses a chat without warning)
+  await db
+    .prepare(
+      `UPDATE chats SET kept_by = NULL, expires_at = ?
+       WHERE kept_by IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM subscriptions s
+         WHERE s.user_id = chats.kept_by AND s.plan = 'plus' AND s.status != 'expired' AND s.expires_at > ?)`,
+    )
+    .bind(new Date(Date.now() + 24 * 3600 * 1000).toISOString(), now)
+    .run();
+  // Old usage entries aren't needed after a couple of days
+  await db.prepare("DELETE FROM usage_log WHERE created_at < ?").bind(daysAgoIso(2)).run();
+
   const { results: ended } = await db
     .prepare("SELECT user_a, user_b FROM chats WHERE expires_at <= ?")
     .bind(now)

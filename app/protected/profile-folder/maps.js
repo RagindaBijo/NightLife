@@ -26,12 +26,12 @@ const NOMINATIM = "https://nominatim.openstreetmap.org";
 const NOMINATIM_HEADERS = { "Accept-Language": "en", "User-Agent": "NightLifeApp/1.0" };
 
 const DARK_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#16121F" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8C85A3" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#16121F" }] },
+  { elementType: "geometry", stylers: [{ color: "#18171C" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#8F8C97" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#18171C" }] },
   { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#262036" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#332B47" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2A2830" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#34323B" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#0E1626" }] },
 ];

@@ -201,7 +201,7 @@ export default function RegisterForm({ accountType }) {
     <AuthScreen showBack>
       <View style={styles.header}>
         <LinearGradient
-          colors={isVenue ? ["#C026D3", "#F472B6"] : ["#7C3AED", "#A78BFA"]}
+          colors={isVenue ? ["#FF3D81", "#FF8A3D"] : ["#E0246A", "#FF3D81"]}
           style={styles.headerIcon}
         >
           <MaterialIcons name={isVenue ? "storefront" : "person"} size={24} color="#FFFFFF" />
