@@ -1,6 +1,5 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Platform, Pressable, Text, TextInput, View } from "react-native";
@@ -33,7 +32,7 @@ export default function ChatDetail() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const [chat, setChat] = useState(null); // { id, created_at, expires_at, user, source }
@@ -296,9 +295,9 @@ export default function ChatDetail() {
     );
     if (!ring) return image;
     return (
-      <LinearGradient colors={GRADIENTS.brand} style={{ padding: 2, borderRadius: size }}>
+      <View style={[{ padding: 2, borderRadius: size }, { backgroundColor: COLORS.accent }]}>
         <View style={{ padding: 2, borderRadius: size, backgroundColor: COLORS.backgroundElevated }}>{image}</View>
-      </LinearGradient>
+      </View>
     );
   };
 
@@ -362,12 +361,7 @@ export default function ChatDetail() {
       {/* Time left: drains as the chat gets older */}
       <View style={styles.timerTrack}>
         {!!chat && (
-          <LinearGradient
-            colors={GRADIENTS.brand}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={[styles.timerFill, { width: `${isEnded ? 0 : kept ? 100 : Math.max(2, (left / total) * 100)}%` }]}
-          />
+          <View style={[[styles.timerFill, { width: `${isEnded ? 0 : kept ? 100 : Math.max(2, (left / total) * 100)}%` }], { backgroundColor: COLORS.accent }]} />
         )}
       </View>
     </View>
@@ -483,20 +477,15 @@ export default function ChatDetail() {
                 {/* Their small photo next to the last bubble of each group */}
                 {!item.mine && <View style={styles.sideAvatar}>{item.last && avatar(28)}</View>}
                 {item.mine ? (
-                  <LinearGradient
-                    colors={GRADIENTS.brand}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[
+                  <View style={[[
                       styles.bubble,
                       styles.bubbleMine,
                       !item.first && styles.bubbleMineAfter,
                       !item.last && styles.bubbleMineBefore,
                       item.message.pending && styles.bubblePending,
-                    ]}
-                  >
+                    ], { backgroundColor: COLORS.accent }]}>
                     <Text style={styles.bubbleTextMine}>{item.message.body}</Text>
-                  </LinearGradient>
+                  </View>
                 ) : (
                   <View
                     style={[
@@ -554,9 +543,9 @@ export default function ChatDetail() {
                 accessibilityState={{ disabled: !canSend }}
               >
                 {canSend ? (
-                  <LinearGradient colors={GRADIENTS.brand} style={styles.sendButton}>
+                  <View style={[styles.sendButton, { backgroundColor: COLORS.accent }]}>
                     <MaterialIcons name="arrow-upward" size={20} color={COLORS.onImage} />
-                  </LinearGradient>
+                  </View>
                 ) : (
                   <View style={[styles.sendButton, styles.sendButtonIdle]}>
                     <MaterialIcons name="arrow-upward" size={20} color={COLORS.textSecondary} />
@@ -822,7 +811,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     marginTop: 16,
     padding: 12,
-    borderRadius: 16,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   introLabel: {
@@ -844,7 +833,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 5,
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: COLORS.accentSoft,
   },
   introChipText: {
@@ -866,7 +855,7 @@ const useStyles = makeStyles((COLORS) => ({
     paddingLeft: 16,
     paddingRight: 5,
     paddingVertical: 5,
-    borderRadius: 24,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -948,7 +937,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 8,
     paddingVertical: 10,
     paddingHorizontal: 18,
-    borderRadius: 14,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   endedButtonText: {

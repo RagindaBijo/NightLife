@@ -17,7 +17,7 @@ import ImageGallery from "../../../../components/ImageGallery";
 import SegmentedTabs from "../../../../components/SegmentedTabs";
 import VenueReviews from "../../../../components/VenueReviews";
 import { api, getSession } from "../../../../lib/api";
-import { eventStart, formatEventTime } from "../../../../lib/format";
+import { eventStart, formatEventTime, shortAddress } from "../../../../lib/format";
 import { favorites } from "../../../../lib/toggles";
 import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
@@ -26,11 +26,11 @@ import { makeStyles, useTheme } from "../../../../lib/theme-context";
 const SECTIONS = [
   { key: "status", labelKey: "venue.status" },
   { key: "events", labelKey: "venue.events" },
-  { key: "about", labelKey: "venue.about" },
   { key: "reviews", labelKey: "venue.reviews" },
   { key: "posts", labelKey: "venue.posts" },
 ];
 
+// Ratings are shown as fire (how hot a place is), 1–5
 function RatingStars({ value, onRate, disabled }) {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
@@ -46,10 +46,10 @@ function RatingStars({ value, onRate, disabled }) {
           accessibilityRole="button"
           accessibilityLabel={t("venue.rateStars", { count: star })}
         >
-          <MaterialIcons
-            name={value >= star ? "star" : "star-border"}
-            size={36}
-            color={value >= star ? COLORS.gold : COLORS.textSecondary}
+          <MaterialCommunityIcons
+            name="fire"
+            size={38}
+            color={value >= star ? COLORS.accentPink : COLORS.placeholder}
           />
         </Pressable>
       ))}
@@ -253,17 +253,23 @@ export default function VenueDetail() {
       );
     }
 
-    if (section === "about") {
+    if (section === "reviews") {
       return (
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>{t("venue.about")}</Text>
-          <Text style={styles.sectionText}>{venue.about}</Text>
+        <View style={styles.reviewsSection}>
+          {userType === "1" && (
+            <View style={styles.rateCard}>
+              <Text style={styles.rateTitle}>
+                {venue.myRating ? t("venue.yourRating") : t("venue.rateIt")}
+              </Text>
+              <RatingStars value={venue.myRating ?? 0} onRate={rateVenue} disabled={ratingSaving} />
+              {!!venue.myRating && (
+                <Text style={styles.rateHint}>{t("venue.removeRatingHint")}</Text>
+              )}
+            </View>
+          )}
+          <VenueReviews venueId={venue.id} canWrite={userType === "1"} />
         </View>
       );
-    }
-
-    if (section === "reviews") {
-      return <VenueReviews venueId={venue.id} canWrite={userType === "1"} />;
     }
 
     if (section === "posts") {
@@ -404,7 +410,7 @@ export default function VenueDetail() {
           <View style={styles.titleBlock}>
             <Text style={styles.title}>{venue.title}</Text>
             <View style={styles.ratingSummary}>
-              <MaterialIcons name="star" size={18} color={COLORS.gold} />
+              <MaterialCommunityIcons name="fire" size={20} color={COLORS.accentPink} />
               {venue.ratingCount > 0 ? (
                 <Text style={styles.ratingSummaryText}>
                   <Text style={styles.ratingAvg}>{venue.ratingAvg}</Text>
@@ -426,9 +432,16 @@ export default function VenueDetail() {
             )}
           </View>
 
+          {!!venue.about && <Text style={styles.aboutText}>{venue.about}</Text>}
+
           <View style={styles.infoCard}>
-            <InfoRow icon="place" label={t("venue.address")} value={venue.address || t("venue.noAddress")} />
-            <InfoRow icon="schedule" label={t("venue.openingHours")} value={venue.openHours} divider />
+            <InfoRow icon="schedule" label={t("venue.openingHours")} value={venue.openHours} />
+            <InfoRow
+              icon="place"
+              label={t("venue.address")}
+              value={shortAddress(venue.address) || t("venue.noAddress")}
+              divider
+            />
           </View>
 
           {!!venue.address && (
@@ -440,18 +453,6 @@ export default function VenueDetail() {
               <MaterialIcons name="directions" size={20} color={COLORS.onAccent} />
               <Text style={styles.directionsText}>{t("venue.getDirections")}</Text>
             </Pressable>
-          )}
-
-          {userType === "1" && (
-            <View style={styles.rateCard}>
-              <Text style={styles.rateTitle}>
-                {venue.myRating ? t("venue.yourRating") : t("venue.rateIt")}
-              </Text>
-              <RatingStars value={venue.myRating ?? 0} onRate={rateVenue} disabled={ratingSaving} />
-              {!!venue.myRating && (
-                <Text style={styles.rateHint}>{t("venue.removeRatingHint")}</Text>
-              )}
-            </View>
           )}
 
           <SegmentedTabs
@@ -600,7 +601,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 5,
     backgroundColor: "rgba(255, 61, 129, 0.12)",
-    borderRadius: 14,
+    borderRadius: 8,
     paddingVertical: 5,
     paddingHorizontal: 10,
   },
@@ -609,9 +610,17 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 13,
     fontWeight: "600",
   },
+  aboutText: {
+    color: COLORS.text,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  reviewsSection: {
+    gap: 12,
+  },
   rateCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
     gap: 8,
@@ -631,7 +640,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   infoCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
   },
   infoRow: {
@@ -672,7 +681,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 8,
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 13,
   },
   directionsText: {
@@ -684,7 +693,7 @@ const useStyles = makeStyles((COLORS) => ({
   // Sections
   sectionCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
     gap: 8,
   },
@@ -740,7 +749,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 10,
   },
   eventCardPressed: {
@@ -749,7 +758,7 @@ const useStyles = makeStyles((COLORS) => ({
   eventImage: {
     width: 72,
     height: 72,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   eventImagePlaceholder: {
     backgroundColor: COLORS.surfacePressed,

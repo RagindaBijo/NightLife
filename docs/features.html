@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NightLife Features</title>
+<style>
+  :root {
+    --bg: #f4f3f1;
+    --card: #ffffff;
+    --text: #1c1a1f;
+    --muted: #6b6772;
+    --line: #e2dfda;
+    --done: #1e9e5a;
+    --todo: #d93636;
+    --maybe: #c47f00;
+    --minimal: #4a6fa5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111014;
+      --card: #1e1d23;
+      --text: #f4f3f6;
+      --muted: #a3a1ab;
+      --line: #2f2d35;
+      --done: #3dd68c;
+      --todo: #ff5c5c;
+      --maybe: #ffc53d;
+      --minimal: #8fb3e8;
+    }
+  }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 6px; }
+  .count { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+  .filters { display: flex; gap: 8px; margin-bottom: 20px; }
+  .filters button {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .filters button[aria-pressed="true"] { border-color: var(--text); font-weight: 600; }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px 16px;
+    margin-bottom: 16px;
+  }
+  h2 { font-size: 16px; margin: 12px 0 4px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    gap: 10px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  li:first-child { border-top: 0; }
+  .mark { flex: 0 0 18px; font-weight: 700; }
+  .done .mark { color: var(--done); }
+  .todo .mark { color: var(--todo); }
+  .maybe .mark { color: var(--maybe); }
+  .minimal .mark { color: var(--minimal); }
+  .title { font-weight: 600; }
+  .note { color: var(--muted); font-size: 13.5px; display: block; margin-top: 2px; }
+  .note ol { margin: 4px 0 0; padding-left: 18px; }
+  code { font-size: 12.5px; background: var(--line); padding: 1px 4px; border-radius: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NightLife: features and plans</h1>
+  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional). Updated 23 October 2026.</p>
+  <p class="count" id="count"></p>
+  <div class="filters">
+    <button data-show="all" aria-pressed="true">All</button>
+    <button data-show="todo" aria-pressed="false">Only to do</button>
+    <button data-show="done" aria-pressed="false">Only done</button>
+    <button data-show="minimal" aria-pressed="false">Only minimal</button>
+    <button data-show="maybe" aria-pressed="false">Only could do</button>
+  </div>
+
+  <section>
+    <h2>Security</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Server-side checks</span><span class="note">Every request needs a valid login, and you can only change your own posts, events, venue and chats. Covered by the API tests (<code>npm test</code> in <code>api</code>).</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Passwords and rate limits</span><span class="note">Passwords stored as a one-way hash (PBKDF2). Login and sign-up: 10 tries a minute per IP. Search and writes also limited.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Safe queries and input checks</span><span class="note">All database values passed as parameters; text lengths, IDs, dates and choices checked on the server.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Uploads</span><span class="note">Only JPEG, PNG, WebP, HEIC up to 10 MB. The file's first bytes must match the type. Stored in the uploader's own folder.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Answers and transport</span><span class="note">Email and password never sent back. HTTPS only. API answers have <code>nosniff</code> and <code>no-store</code> headers.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Secrets</span><span class="note">Secret keys only in Cloudflare and <code>.dev.vars</code> (not in git). Git history checked: clean.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Deleting the account needs the password</span><span class="note">After "are you sure?", the password must be entered. A stolen token or an unlocked phone alone can't delete the account.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Log out ends the login on the server</span><span class="note">Each phone's login is its own session. Logging out ends only that phone's session, so even a copied token stops working at once. Other phones stay logged in. A password change ends all of them.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Upload limits and clean-up</span><span class="note">At most 3 files per upload and 30 unused uploads per account a day. Every hour, photos uploaded over 24 hours ago that no post, profile, venue or event uses are deleted.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Push tokens tied to the login</span><span class="note">Logging out removes that phone's push token. Each account keeps at most 5 phones.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Shorter photo cache</span><span class="note">Phones keep photos for a day instead of a year, so deleted photos disappear sooner.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Like notifications after 10 minutes + speed limit</span><span class="note">A like shows in the owner's notifications only once it's 10 minutes old; unliking before that means no notification ever, and liking again starts the 10 minutes over. Likes, favorites, ratings, "going", profile and venue edits, and creating / editing events are limited to 30 a minute per person (the same limit uploads and follows already had).</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Strong JWT_SECRET</span><span class="note">Replaced with a new 64-character random key on 14 October 2026. Rotate again only if it might have leaked (it logs everyone out).</span></span></li>
+      <li class="minimal"><span class="mark">○</span><span><span class="title">Real Turnstile keys</span><span class="note">The robot check uses Cloudflare's test key, so it doesn't protect anything yet.
+        <ol>
+          <li>Cloudflare dashboard → Turnstile → Add widget, hostname <code>night-life-api.elevator-rand.workers.dev</code>.</li>
+          <li>Put the site key in <code>api/wrangler.toml</code> → <code>TURNSTILE_SITE_KEY</code>.</li>
+          <li>Run <code>npx wrangler secret put TURNSTILE_SECRET</code> in <code>api</code> and paste the secret, then deploy.</li>
+        </ol></span></span></li>
+      <li class="minimal"><span class="mark">○</span><span><span class="title">Dependency check before each release</span><span class="note">Run <code>npm audit</code> in the project and in <code>api</code> before every release. Last run 22 October 2026: server 0 issues; app 24, all inside Expo's build tools on your computer (checked: none of them are in the app itself). <code>npm audit fix</code> was applied (small Expo updates within SDK 57).</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Accounts and login</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Personal and venue accounts</span><span class="note">One-step sign-up for both. People give first and last name, username and date of birth; venues give the venue name and username. Accepting the Terms of Use is required.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Age rules</span><span class="note">The app is 13+. Discover and chat are 18+. Date of birth is asked once at sign-up (or the first time someone opens Discover or Chat) and can't be edited later. It's never shown; others only see the age.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Change password</span><span class="note">Needs the current password and a strong new one. Every other phone logged into the account is logged out right away.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Delete account</span><span class="note">Removes the account with its profile, posts, photos, chats, plan and usage data.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Languages and themes</span><span class="note">English and Georgian (can be changed before logging in). Light and dark theme, or follow the phone.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Robot check at sign-up (Cloudflare Turnstile)</span><span class="note">Runs invisibly; the form shows its own line: "Checking you're not a robot…" then "✓ Not a robot" (or "Try again"). Cloudflare's box only appears when it needs a click. "Create account" works only after it passes, and the server refuses sign-ups without it. Free with no limit. Currently on Cloudflare's test key, see Security → "Real Turnstile keys".</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Confirm the email (6-digit code, required)</span><span class="note">After sign-up the app asks for the code sent by email and only opens once it's right. Logging in or opening the app with an unconfirmed account goes back to that screen; the server also refuses everything else until then. The only way out is "Log out" (for a wrong email). Codes work 15 minutes, once, with 5 wrong tries at most; only a hash is stored. Accounts made before this count as confirmed. For now in test mode: the code is shown in the app (see "Needs a domain").</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Forgot password</span><span class="note">"Forgot password?" on the login screen: enter the email, get a 6-digit code, set a new password, and you're logged in. Every other phone is logged out. It never tells whether an email has an account. Also confirms the email. In test mode for now.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Logins renew while used</span><span class="note">A login lasts 30 days from its last use: about once a day the server hands the app a fresh token. Logging out, a password change or a reset still end it right away.</span></span></li>
+    </ul>
+  </section>
+
+
+  
+
+  <section>
+    <h2>Home: venues and events</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Venue list</span><span class="note">Cards with photo, rating (fire icon), venue types (all on one line), address and hours. Search by name, filter by type and minimum rating. Cocktail glass on each card to save the venue (pink when saved).</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Event list</span><span class="note">Cards with photo and date, and a party popper to mark "I'm going" (pink when going). Search, filter by music style, and the "Tonight" filter (Plus). Everyone sees every event; events are never limited.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Venue page</span><span class="note">From the top: cover photo (tap for the full gallery, uncropped), name, rating, venue types, about text, opening hours, short address, Get directions. Then tabs: Status, Events, Reviews (your rating first, then reviews), Posts.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Event page</span><span class="note">Photo, time, venue link, music styles (1–3), "going" count and the Going button.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Favorites, ratings, reviews</span><span class="note">Ratings are 1–5 fire icons, everywhere (cards, venue page, map, filters, reviews). Everyone can rate and read reviews; writing reviews is a Plus feature. Saved venues use a cocktail glass, "going" a party popper, also on the profile tabs.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">"Trending" venues</span><span class="note">A boosted venue (Venue Pro) is listed first for 24 hours with a "Trending" badge on its card.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Full-size photos</span><span class="note">Venue and event photos are stored whole. Cards crop them only on screen; tapping opens the full photo.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Map</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Venues on the map</span><span class="note">Pins for every public venue, search, type and rating filters, distance filter (Free up to 5 km by default, Plus any distance), tap a pin for a preview.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Social</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Profile header</span><span class="note">Name and Plus badge sit above the posts / followers / following numbers. New post button is a camera with a plus.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Feed</span><span class="note">Posts from all people and venues, newest first. Loads 10 at a time and the next 10 as you scroll. Grey placeholder shapes while loading.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Posts with up to 3 photos</span><span class="note">Pick up to 3 photos, preview, remove any. Swipe left and right with dots and a "2/3" counter. The tallest photo sets the shape; others fit whole with a blurred copy behind them. Double-tap to like.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Likes, delete, report, block</span><span class="note">Seeing who liked your photos is a Plus feature (Free sees "Someone liked your photo"). Blocking hides both people from each other.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Venue posts</span><span class="note">Show the venue's name in orange and its cover photo as the avatar. Always tagged with the venue's own location. Free venues can post 3 times a week.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Follow system and search</span><span class="note">Following a person needs their approval (a follow request), except "Follow back"; venues are followed straight away. Follower and following lists, people search by name or username. Posts are visible to everyone.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Notifications</span><span class="note">Follow requests, new followers, likes (shown once they're 10 minutes old) and new posts from people you follow. Badge on the Social tab.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Discover and chat</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Discover cards</span><span class="note">Cards of people with similar music and places, shared events first. Connect or Skip; a match when both connect. Free: 20 Connects a day. Plus: unlimited, and Undo a Skip.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Chat requests</span><span class="note">Send from someone's profile; they accept or decline. Free: 5 a day, refunded if you take one back. People who follow each other can chat without a request. No chatting with venues.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Live chat that disappears</span><span class="note">Real-time messages. A chat ends 24 h after it opens (72 h if either person has Plus). Plus can keep up to 3 chats so they don't disappear.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Venue tools</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Venue profile</span><span class="note">Today's status sits above the tabs, under the Venue Pro card. Details tab: name, venue types (required), opening hours, location on the map, about. Public / hidden switch with a checklist before going public.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Photos</span><span class="note">Gallery with cover photo. Free 5, Venue Pro 30.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Events</span><span class="note">Create and edit events with photo, time, description and 1–3 music styles. Unlimited for everyone.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Posts tab</span><span class="note">Grid of the venue's posts, "New post" tile, long press to delete, posts-this-week counter for Free.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Stats</span><span class="note">Free: totals on the profile. Venue Pro: full screen with views per day for 30 days, visitors, new followers and favorites, post likes, people going per event.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Boosts (Venue Pro)</span><span class="note">7 a month, reset on the 1st. Each puts the venue first in the list for 24 hours with "Trending". One running at a time. Boost button and boosts-left dots on the profile.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Venue check at registration</span><span class="note">Automatic plan: the venue enters its 9-digit identification code (companies and individual entrepreneurs both have one); the server searches the public business registry (enreg.reestri.gov.ge, no CAPTCHA) and accepts only a code that exists and is active (აქტიური), one account per code. Not decided yet: matching the person to the owner / director in the full record, what happens when the registry is down, and an ownership proof (ideas: Instagram login, an SMS code to the venue's official phone, a payment from the company account). rs.ge's search needs a CAPTCHA, so it can't be used automatically. The registry address is unofficial and could change.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Plans and payments</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Plans</span><span class="note">People: Free / Plus (9.99 ₾ a month or 59.99 ₾ a year). Venues: Free / Venue Pro (79 ₾ a month). Full details in <code>docs/business-model.md</code>.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Limits on the server</span><span class="note">Every limit and paid feature is checked by the server, so it can't be bypassed from the app. Daily counts reset at midnight Tbilisi time.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Paywall</span><span class="note">Free vs paid table, prices, a pretend store sheet, "Restore purchases", Terms and Privacy links. Works in test mode only.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Real way to make a venue Pro</span><span class="note">First the owner switches venues to Pro by hand (after payment by invoice or bank transfer), later an admin screen. Users don't have a real way to pay for Plus either: both venues (Venue Pro) and users (Plus) still need the true payment feature; today only test payments exist.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Speed and scaling</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Fast feed and indexes</span><span class="note">Feed loads in pages of 10 (server max 50). Database indexes for posts and likes.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Skeleton loaders</span><span class="note">Feed, venue and event lists, chats, requests and notifications show placeholder shapes instead of spinners.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Workers paid plan before launch</span><span class="note">$5 a month. The free plan allows 100,000 requests a day (about 1,000 active users). Paid covers tens of thousands of daily users.</span></span></li>
+      <li class="minimal"><span class="mark">○</span><span><span class="title">Bigger scaling (later)</span><span class="note">Past about 50,000 daily users: cache venue and event lists, split data across databases (for example chat messages separately), or move to a bigger database. Not needed for launch.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Maintenance</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Server deployed (checked live on 23 October)</span><span class="note">Live: everything through the 22 October account changes: multi-photo posts, feed pages, 24-hour boosts, venue names and avatars on posts, real-image upload check, security headers, sessions (log out per phone), password before deleting the account, upload limits and hourly clean-up, renewing logins, email codes (confirm email, forgot password, in test mode), the hidden robot check, Discord error alerts. The database has every change. The like delay and the speed limits were added after: if you haven't deployed since, run <code>npx wrangler deploy</code> in <code>api</code>.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Migrations merged into one file</span><span class="note">The 12 migration files are now one, <code>api/migrations/0001_schema.sql</code>, which builds the whole database at once (checked: identical to the 12, table by table, column by column). The live database was already complete; future changes go in new files (0002_…) applied by hand with <code>wrangler d1 execute --remote --file</code>.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Security review</span><span class="note">Whole server checked for backdoors and weak spots. None critical; 6 loose ends found, all fixed (see Security).</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Clean-up of unused code</span><span class="note">All 11 migrations checked: every table and column is used, nothing removed. Removed: the dead "Tickets" button on the profile, 5 unused texts, an unused logo image. All 791 remaining texts are used.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Server errors posted to Discord (code)</span><span class="note">Any "Server error" and any failed hourly job is posted to a Discord channel: where it happened, the error, the account number and the time. The same error at most once a minute. Never sends request bodies, tokens, emails or messages.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Discord error alerts turned on</span><span class="note">The webhook link is saved as the Cloudflare secret <code>DISCORD_ERRORS_WEBHOOK</code> and the server is deployed: server errors and failed hourly jobs now arrive as cards in the channel. Keep the link secret.</span></span></li>
+      <li class="minimal"><span class="mark">○</span><span><span class="title">At launch: remove the Discord webhook everywhere</span><span class="note">The error alerts are experimental, for development only. Before launch remove:
+        <ol>
+          <li><code>api/src/alerts.js</code> and its calls in <code>api/src/index.js</code> (the "Server error" handler and the hourly jobs).</li>
+          <li>The Cloudflare secret: <code>npx wrangler secret delete DISCORD_ERRORS_WEBHOOK</code> in <code>api</code>, then deploy.</li>
+          <li>The webhook itself in Discord (Edit Channel → Integrations → Webhooks → Delete).</li>
+          <li>The Discord lines on this page.</li>
+        </ol></span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">More Discord channels</span><span class="note">#reports (every report, instantly), #feedback, #new-venues (check new venues by hand), #purchases, #daily (morning stats). Later maybe a bot with commands like /stats or /makepro.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">npm audit fix</span><span class="note">Server: 0 issues. App: the remaining ones are inside Expo's build tools and need Expo updates.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">One business plan</span><span class="note">The two business model files were replaced by one up-to-date <code>docs/business-model.md</code> (22 October 2026): both plans and prices, boosts, how payments work, selling to venues, launch order, example numbers, what to track, risks, and where things stand.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Needs a domain</h2>
+    <p class="note">These need a domain of your own (for example nightlife.ge, roughly 30–50 ₾ a year, or a .com for about $10–15). Buy it first, then the rest.</p>
+    <ul>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Buy a domain</span><span class="note">Pick it together with the app name. A .ge domain is registered through a Georgian registrar; .com anywhere (for example Cloudflare, which you already use).</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Real emails for codes (Resend)</span><span class="note">
+        <ol>
+          <li>Create a free Resend account (about 3,000 emails a month free).</li>
+          <li>Add your domain in Resend and put the DNS records it shows into your domain's settings.</li>
+          <li>In <code>api</code>: <code>npx wrangler secret put RESEND_API_KEY</code>, and in <code>wrangler.toml</code> set <code>EMAIL_FROM = "NightLife &lt;no-reply@yourdomain&gt;"</code>.</li>
+          <li>Turn off test mode: <code>EMAIL_TEST_MODE = "0"</code> in <code>wrangler.toml</code>, then deploy.</li>
+        </ol></span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Real support email</span><span class="note">Replace <code>support@example.com</code> in <code>lib/appInfo.js</code> (shown in Settings and both legal pages). App Store review rejects placeholder contact details.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Needs a development build</h2>
+    <p class="note">These only work in your own installed build of the app, not in Expo Go. Do the first item, then the rest.</p>
+    <ul>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Expo account and development build</span><span class="note">A dev build is your own installable version of the app (like Expo Go, but yours), needed for push and payments.
+        <ol>
+          <li>Create a free account at expo.dev.</li>
+          <li>Run <code>eas init</code> (adds the project ID to <code>app.json</code>).</li>
+          <li>Run <code>eas build --profile development --platform android</code> and install the link on your phone.</li>
+          <li>Develop as before with <code>npx expo start</code>; rebuild only when adding native packages.</li>
+        </ol></span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Push notifications</span><span class="note">For matches, chat requests and messages. The code is ready in the app and server, but push only works in a development or store build, not Expo Go. Needs <code>eas init</code> and a dev build (the first item in this section).</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Push to followers about an event</span><span class="note">Venue Pro sends a push notification about an event to its followers (for example 4 a month). Needs push notifications first.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Real store payments</span><span class="note">Replace the test payments with Apple and Google in-app purchases through RevenueCat; RevenueCat tells the server who paid. Then turn off <code>MOCK_PAYMENTS</code> in <code>api/wrangler.toml</code>. Today anyone can give themselves Plus for free. Needs a development build.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Google Maps key for Android</span><span class="note">Without it the Map tab is blank in a real Android build (Expo Go hides this). iPhone uses Apple Maps and needs nothing. Map display in mobile apps should be free; Google still asks for a card.
+        <ol>
+          <li>console.cloud.google.com → create a project.</li>
+          <li>Billing → link a billing account (a card); add a budget alert (for example $5).</li>
+          <li>APIs &amp; Services → Library → enable "Maps SDK for Android".</li>
+          <li>Credentials → Create API key → API restrictions: only "Maps SDK for Android".</li>
+          <li>Put the key in <code>app.json</code> under <code>"plugins"</code>: <code>["react-native-maps", { "androidGoogleMapsApiKey": "AIza…" }]</code>.</li>
+          <li>After the first development build: add the Android app restriction with package <code>ge.nightlife.app</code> and the SHA-1 from <code>eas credentials -p android</code> (for the Play release, also the SHA-1 under Google Play → App signing).</li>
+        </ol></span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Store release</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">App IDs for development builds</span><span class="note">iOS bundle ID and Android package set to <code>ge.nightlife.app</code> in <code>app.json</code>, enough for development builds.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Final app name and IDs before the first store release</span><span class="note">The name is still open (ideas: Vybe, Vibey, Vibe, Hangout, Tbilisi Now). The visible name can change any time. The IDs can change until the first store release (a new build, and redoing push and the Maps key restriction), then never. They show in the Google Play link and Android's app info, not in the app.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Store accounts</span><span class="note">Apple Developer: $99 a year (also needed to test on iPhone). Google Play: $25 once. Then <code>eas build --profile production</code> and <code>eas submit</code>.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Could do (optional ideas, not required)</h2>
+    <ul>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">Top priority: camera-only posting at the venue</span><span class="note">People post only with the phone's camera, not the gallery, so posts are real and from tonight. The location is checked when the photo is taken (about 150 m from the venue), the venue is picked from a nearby list, and there's a short grace period (for example 12 h) to post it. Venues can still post from the gallery. Open questions: should posting be 18+, and should the exact time be hidden ("earlier tonight")?</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">Tourist Pass</span><span class="note">A 3- or 7-day pass with no auto-renew, with Plus features, partner perks and city guides. Not decided yet.</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">"See who wants to connect with you"</span><span class="note">Could be a paid feature, but it works against Discover's idea: matching should be random, without knowing who already chose you. Only if that changes.</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">Partner venue perks</span><span class="note">Free entry, welcome drink, skip the line for Plus users at partner venues, shown with a QR code. Needs venues on board.</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">Tickets and table bookings</span><span class="note">Sell event tickets and table deposits with a 5–10% fee, through a Georgian payment provider (TBC or Bank of Georgia). Later, once payments work.</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">Sponsored placements</span><span class="note">Paid spots in the lists, map and feed, clearly marked "Sponsored". Only once there is steady traffic.</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title">"Tickets coming soon" tab on event pages</span><span class="note">Kept on purpose as a teaser for the future tickets feature, so people see it's coming.</span></span></li>
+      <li class="maybe"><span class="mark">⚠</span><span><span class="title"><code>ticket_ids</code> kept on the server</span><span class="note">Profiles can already store a tickets list (unused by the app for now). Kept on purpose for when the tickets system is built.</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Legal and business</h2>
+    <ul>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Terms of Use and Privacy Policy</span><span class="note">Both screens exist in English and Georgian, linked in Settings, on the paywall and at sign-up.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Subscription terms</span><span class="note">Terms of Use: "Paid plans and subscriptions" (what's paid, prices, auto-renewal and the 24-hour rule, how to cancel, refunds through Apple / Google, price changes, Venue Pro boosts and direct deals). Privacy Policy: "Purchases" (what the store and RevenueCat send us, no card details), and Apple, Google and RevenueCat added to the services list. In English and Georgian; dates updated to 22 October 2026.</span></span></li>
+      <li class="minimal"><span class="mark">○</span><span><span class="title">Rewrite the Georgian legal texts</span><span class="note">Done by the owner. The English versions are fine as a base. Texts are in <code>lib/locales/ka.js</code> → <code>legal</code>. Includes the new Georgian subscription terms ("ფასიანი პაკეტები და გამოწერები" in the Terms, "შენაძენები" in the Privacy Policy), which need a grammar pass too.</span></span></li>
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Register a business</span><span class="note">Needed before taking money. In Georgia, for example individual entrepreneur with small business status. Check the rules with an accountant.</span></span></li>
+    </ul>
+  </section>
+</main>
+<script>
+  // Counts at the top
+  const done = document.querySelectorAll("li.done").length;
+  const todo = document.querySelectorAll("li.todo").length;
+  const minimal = document.querySelectorAll("li.minimal").length;
+  const maybe = document.querySelectorAll("li.maybe").length;
+  document.getElementById("count").textContent = `${done} done · ${todo} to do · ${minimal} minimal · ${maybe} could do`;
+
+  // All / only to do / only done / only could do. Only the main items are
+  // filtered (not the numbered steps inside them); empty sections are hidden.
+  const buttons = document.querySelectorAll(".filters button");
+  function show(kind) {
+    document.querySelectorAll("section").forEach((section) => {
+      const items = section.querySelectorAll(":scope > ul > li");
+      let visible = 0;
+      items.forEach((item) => {
+        const match = kind === "all" || item.classList.contains(kind);
+        item.hidden = !match;
+        if (match) visible++;
+      });
+      section.hidden = visible === 0;
+    });
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.show === kind)));
+  }
+  buttons.forEach((button) => button.addEventListener("click", () => show(button.dataset.show)));
+</script>
+</body>
+</html>

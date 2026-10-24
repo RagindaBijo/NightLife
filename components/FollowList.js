@@ -190,7 +190,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 8,
-    borderRadius: 14,
+    borderRadius: 12,
   },
   rowPressed: {
     backgroundColor: COLORS.surfacePressed,
@@ -267,7 +267,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 14,
     paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   retryText: {

@@ -8,9 +8,11 @@
     "scheme": "nightlifeapp",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "ge.nightlife.app"
     },
     "android": {
+      "package": "ge.nightlife.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"

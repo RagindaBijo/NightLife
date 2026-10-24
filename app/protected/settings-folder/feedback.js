@@ -210,7 +210,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    borderRadius: 16,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -231,7 +231,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   inputBox: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: "transparent",
     padding: 12,
@@ -278,7 +278,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 8,
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 14,
   },
   primaryButtonDisabled: {

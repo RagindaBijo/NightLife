@@ -19,10 +19,11 @@ export default function ProfileFolderLayout() {
     >
       {/* <Stack.Screen name="redirect" /> */}
       <Stack.Protected guard={!isVenue}>
-        <Stack.Screen name="profile" />
+        {/* The title is what the next screen's back button says */}
+        <Stack.Screen name="profile" options={{ title: t('tabs.profile') }} />
       </Stack.Protected>
       <Stack.Protected guard={isVenue}>
-        <Stack.Screen name="venue-profile" />
+        <Stack.Screen name="venue-profile" options={{ title: t('tabs.profile') }} />
       </Stack.Protected>
       <Stack.Screen name="follow" />
       <Stack.Screen name="edit-profile" options={{ headerShown: true, title: t('editProfile.title') }} />

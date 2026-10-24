@@ -1,6 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -35,8 +34,9 @@ const TILE_HEIGHT = (TILE_WIDTH * 5) / 4; // 4:5, same as posts in the feed
 
 const TABS = [
   { key: "posts", labelKey: "profile.posts", icon: "grid-on", activeIcon: "grid-on" },
-  { key: "favorites", labelKey: "profile.favorites", icon: "star-border", activeIcon: "star" },
-  { key: "interested", labelKey: "profile.interested", icon: "event-available", activeIcon: "event-available" },
+  // Same ideas as the cards: cocktail glass = saved venue, party popper = going
+  { key: "favorites", labelKey: "profile.favorites", icon: "local-bar", activeIcon: "local-bar" },
+  { key: "interested", labelKey: "profile.interested", icon: "celebration", activeIcon: "celebration" },
 ];
 
 // ── Data loaders for each tab ────────────────────
@@ -433,7 +433,7 @@ export default function Profile() {
       if (items.length === 0) {
         return (
           <EmptyState
-            icon="star-border"
+            icon="local-bar"
             title={t("profile.noFavorites")}
             message={t("profile.noFavoritesHint")}
             actionLabel={t("profile.exploreVenues")}
@@ -465,7 +465,7 @@ export default function Profile() {
     if (items.length === 0) {
       return (
         <EmptyState
-          icon="event-available"
+          icon="celebration"
           title={t("profile.noEvents")}
           message={t("profile.noEventsHint")}
           actionLabel={t("profile.exploreEvents")}
@@ -517,7 +517,7 @@ export default function Profile() {
             accessibilityRole="button"
             accessibilityLabel={t("profile.createPost")}
           >
-            <MaterialIcons name="add-box" size={28} color={COLORS.text} />
+            <MaterialIcons name="add-a-photo" size={26} color={COLORS.text} />
           </Pressable>
           <Pressable
             onPress={() => router.push("/protected/settings-folder/settings")}
@@ -531,12 +531,7 @@ export default function Profile() {
         </View>
 
         <View style={styles.identityRow}>
-          <LinearGradient
-            colors={[COLORS.accent, COLORS.accentPink]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatarRing}
-          >
+          <View style={[styles.avatarRing, { backgroundColor: COLORS.accent }]}>
             <View style={styles.avatarInner}>
               {user.profileImage ? (
                 <Image
@@ -549,37 +544,40 @@ export default function Profile() {
                 <MaterialIcons name="person" size={52} color={COLORS.textSecondary} />
               )}
             </View>
-          </LinearGradient>
+          </View>
 
-          <View style={styles.stats}>
-            <Stat value={user.posts} label={t("profile.posts")} onPress={() => selectTab("posts")} />
-            <Stat
-              value={user.followers}
-              label={t("profile.followers")}
-              onPress={() =>
-                router.push({
-                  pathname: "/protected/profile-folder/follow",
-                  params: { tab: "followers", username: user.username },
-                })
-              }
-            />
-            <Stat
-              value={user.following}
-              label={t("profile.following")}
-              onPress={() =>
-                router.push({
-                  pathname: "/protected/profile-folder/follow",
-                  params: { tab: "following", username: user.username },
-                })
-              }
-            />
+          {/* Name (and Plus badge) above the numbers */}
+          <View style={styles.identityText}>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={1}>{user.name}</Text>
+              {plan.isPlus && <PlusBadge />}
+            </View>
+            <View style={styles.stats}>
+              <Stat value={user.posts} label={t("profile.posts")} onPress={() => selectTab("posts")} />
+              <Stat
+                value={user.followers}
+                label={t("profile.followers")}
+                onPress={() =>
+                  router.push({
+                    pathname: "/protected/profile-folder/follow",
+                    params: { tab: "followers", username: user.username },
+                  })
+                }
+              />
+              <Stat
+                value={user.following}
+                label={t("profile.following")}
+                onPress={() =>
+                  router.push({
+                    pathname: "/protected/profile-folder/follow",
+                    params: { tab: "following", username: user.username },
+                  })
+                }
+              />
+            </View>
           </View>
         </View>
 
-        <View style={styles.nameRow}>
-          <Text style={styles.name}>{user.name}</Text>
-          {plan.isPlus && <PlusBadge />}
-        </View>
         {!!user.bio && <Text style={styles.bio}>{user.bio}</Text>}
         <TasteStrip music={user.music} places={user.places} />
 
@@ -589,10 +587,6 @@ export default function Profile() {
           <ActionButton
             label={t("profile.editProfile")}
             onPress={() => router.push("/protected/profile-folder/edit-profile")}
-          />
-          <ActionButton
-            label={t("profile.tickets")}
-            onPress={() => console.log("Tickets button pressed")}
           />
         </View>
       </View>
@@ -705,11 +699,13 @@ const useStyles = makeStyles((COLORS) => ({
     width: "100%",
     height: "100%",
   },
-  stats: {
+  identityText: {
     flex: 1,
+    marginLeft: 12,
+  },
+  stats: {
     flexDirection: "row",
     justifyContent: "space-around",
-    marginLeft: 12,
   },
   stat: {
     alignItems: "center",
@@ -731,12 +727,14 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 12,
+    paddingHorizontal: 6,
+    marginBottom: 4,
   },
   name: {
+    flexShrink: 1,
     color: COLORS.text,
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "700",
   },
   bio: {
     color: COLORS.text,
@@ -836,7 +834,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 10,
   },
   cardPressed: {
@@ -878,11 +876,7 @@ const useStyles = makeStyles((COLORS) => ({
     paddingHorizontal: 32,
   },
   emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 2,
-    borderColor: COLORS.text,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,6 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
@@ -12,6 +11,7 @@ import { useI18n } from "../lib/i18n";
 import { setNotificationCount } from "../lib/notifications";
 import { openProfile } from "../lib/openProfile";
 import { makeStyles, useTheme } from "../lib/theme-context";
+import SkeletonList from "../components/SkeletonList";
 
 /**
  * Follow requests (accept / decline), new followers (follow back), accepted
@@ -19,7 +19,7 @@ import { makeStyles, useTheme } from "../lib/theme-context";
  * open the post), newest first. Opening the screen marks everything as read.
  */
 export default function Notifications() {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const router = useRouter();
@@ -120,7 +120,7 @@ export default function Notifications() {
               </Pressable>
             </>
           ) : (
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <SkeletonList kind="row" />
           )}
         </View>
       </View>
@@ -141,9 +141,9 @@ export default function Notifications() {
             <MaterialIcons name="close" size={18} color={COLORS.text} />
           </Pressable>
           <Pressable onPress={() => answer(item, true)} style={({ pressed }) => pressed && styles.pressed} accessibilityRole="button">
-            <LinearGradient colors={GRADIENTS.brand} style={styles.primaryButton}>
+            <View style={[styles.primaryButton, { backgroundColor: COLORS.accent }]}>
               <Text style={styles.primaryText}>{t("notifications.accept")}</Text>
-            </LinearGradient>
+            </View>
           </Pressable>
         </View>
       );
@@ -157,11 +157,11 @@ export default function Notifications() {
               <Text style={styles.secondaryText}>{t("follow.requested")}</Text>
             </View>
           ) : (
-            <LinearGradient colors={GRADIENTS.brand} style={styles.primaryButton}>
+            <View style={[styles.primaryButton, { backgroundColor: COLORS.accent }]}>
               <Text style={styles.primaryText}>
                 {t(followLabelKey({ follow_status: item.follow_status, follows_you: true }))}
               </Text>
-            </LinearGradient>
+            </View>
           )}
         </Pressable>
       );
@@ -342,7 +342,7 @@ const useStyles = makeStyles((COLORS) => ({
   primaryButton: {
     height: 34,
     paddingHorizontal: 14,
-    borderRadius: 17,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -371,12 +371,9 @@ const useStyles = makeStyles((COLORS) => ({
     padding: 24,
   },
   emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   emptyTitle: {
     color: COLORS.text,
@@ -395,7 +392,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 16,
     paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   retryText: {

@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 42,
     paddingHorizontal: 14,
-    borderRadius: 21,
+    borderRadius: 10,
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.border,
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 15,
     paddingHorizontal: 14,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   optionPressed: {
     backgroundColor: C.surfacePressed,

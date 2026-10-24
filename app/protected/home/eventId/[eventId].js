@@ -340,7 +340,7 @@ const useStyles = makeStyles((COLORS) => ({
     minWidth: 58,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: "rgba(17, 16, 20, 0.9)",
     alignItems: "center",
   },
@@ -370,7 +370,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   infoCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
   },
   infoRow: {
@@ -420,7 +420,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 4,
     paddingVertical: 3,
     paddingHorizontal: 9,
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: COLORS.accentSoft,
   },
   musicTagText: {
@@ -430,7 +430,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   sectionCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
     gap: 8,
   },

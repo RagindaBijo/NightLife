@@ -1,6 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -44,7 +43,7 @@ export default function UserProfile() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const [profile, setProfile] = useState(null);
@@ -291,12 +290,7 @@ export default function UserProfile() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.identityRow}>
-            <LinearGradient
-              colors={GRADIENTS.brand}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.avatarRing}
-            >
+            <View style={[styles.avatarRing, { backgroundColor: COLORS.accent }]}>
               <View style={styles.avatarInner}>
                 {profile.profile_photo ? (
                   <Image
@@ -309,7 +303,7 @@ export default function UserProfile() {
                   <MaterialIcons name="person" size={52} color={COLORS.textSecondary} />
                 )}
               </View>
-            </LinearGradient>
+            </View>
             <View style={styles.stats}>
               <Stat value={profile.posts_count} label={t("profile.posts")} />
               <Stat value={profile.followers_count} label={t("profile.followers")} />
@@ -359,15 +353,10 @@ export default function UserProfile() {
                 <Text style={styles.followingText}>{t(followLabelKey(profile))}</Text>
               </View>
             ) : (
-              <LinearGradient
-                colors={GRADIENTS.brand}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.followButton}
-              >
+              <View style={[styles.followButton, { backgroundColor: COLORS.accent }]}>
                 <MaterialIcons name="person-add" size={18} color={COLORS.onImage} />
                 <Text style={styles.followText}>{t(followLabelKey(profile))}</Text>
-              </LinearGradient>
+              </View>
             )}
           </Pressable>
           {!!profile.chat_status && profile.chat_status !== "unavailable" && (
@@ -518,7 +507,7 @@ const useStyles = makeStyles((COLORS) => ({
   retryButton: {
     marginTop: 16,
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 20,
   },
@@ -612,7 +601,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 6,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 10,
   },
   followingButton: {
     backgroundColor: COLORS.surface,
@@ -635,7 +624,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 10,
     marginTop: 16,
     padding: 14,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
   },
   blockedText: {

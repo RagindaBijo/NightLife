@@ -34,6 +34,6 @@ const useStyles = makeStyles((COLORS) => ({
   text: {
     color: COLORS.onAccent,
     fontSize: 11,
-    fontWeight: "900",
+    fontWeight: "700",
   },
 }));

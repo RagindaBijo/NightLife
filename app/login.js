@@ -47,7 +47,7 @@ export default function Login() {
         auth: false,
       });
       await saveSession(data);
-      router.replace("/protected/home");
+      router.replace(data.email_verified === false ? "/verify-email" : "/protected/home");
     } catch (err) {
       setError(
         err.status === 0
@@ -111,6 +111,9 @@ export default function Login() {
           returnKeyType="go"
           onSubmitEditing={handleLogin}
         />
+        <Pressable onPress={() => router.push("/forgot-password")} hitSlop={8} style={styles.forgot}>
+          <Text style={styles.forgotText}>{t("auth.forgotPassword")}</Text>
+        </Pressable>
 
         {!!error && (
           <View style={styles.errorBox}>
@@ -182,7 +185,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     paddingHorizontal: 6,
-    borderRadius: 18,
+    borderRadius: 12,
     backgroundColor: "rgba(30, 29, 35, 0.7)",
     borderWidth: 1,
     borderColor: C.border,
@@ -224,6 +227,15 @@ const styles = StyleSheet.create({
     color: C.danger,
     fontSize: 14,
   },
+  forgot: {
+    alignSelf: "flex-end",
+    marginTop: 2,
+  },
+  forgotText: {
+    color: C.textSecondary,
+    fontSize: 13,
+    fontWeight: "600",
+  },
   submit: {
     marginTop: 4,
   },
@@ -247,7 +259,7 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     height: 54,
-    borderRadius: 16,
+    borderRadius: 10,
     borderWidth: 1.5,
     borderColor: C.accent,
     alignItems: "center",

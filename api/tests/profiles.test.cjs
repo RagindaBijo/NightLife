@@ -1,5 +1,5 @@
 // Profiles: complete-profile rule, hidden profiles, search, posts, follower lists
-module.exports = async ({ call, check, sleep, uploadImage, registerUser, registerVenue, runId }) => {
+module.exports = async ({ BASE, PNG, sql, call, check, sleep, uploadImage, registerUser, registerVenue, runId }) => {
   const A = await registerUser("pa");
   const B = await registerUser("pb");
   const C = await registerUser("pc");
@@ -34,10 +34,61 @@ module.exports = async ({ call, check, sleep, uploadImage, registerUser, registe
   check("post with 3 photos: all of them, in order", [multiInFeed.post_images.length, multiInFeed.post_image === multiInFeed.post_images[0]], [3, true]);
   const oldStyle = (await call(`/api/posts?user_id=${V.userId}`, { token: A.token })).data.find((p) => p.id === venuePost.id);
   check("one-photo posts list that one photo", oldStyle.post_images.length, 1);
+  const venueTitle = (await call(`/api/venue/${V.userId}`, { token: V.token })).data.title;
+  check("venue posts carry the venue's name", [oldStyle.user_type, oldStyle.venue_name], [2, venueTitle]);
   const four = [...three, await uploadImage(V.token)];
   check("4 photos → too_many_photos", (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_ids: four } })).data.code, "too_many_photos");
   check("someone else's photo → refused", (await call("/api/posts", { method: "POST", token: V.token, body: { user_id: V.userId, photo_ids: [three[0], photo] } })).status, 400);
   check("deleting the post works", (await call(`/api/posts/${multi.id}`, { method: "DELETE", token: V.token })).status, 200);
+
+  // ── Uploads must really be images; answers are never cached ──
+  const fake = new FormData();
+  fake.append("file", new Blob(["<script>not a picture</script>"], { type: "image/png" }), "x.png");
+  const fakeRes = await fetch(`${BASE}/api/upload-image?type=user`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${A.token}`, "CF-Connecting-IP": "10.250.1.1" },
+    body: fake,
+  });
+  check("a text file called .png is refused", [fakeRes.status, (await fakeRes.json()).code], [400, "invalid_image"]);
+  check("real PNG still uploads", typeof (await uploadImage(A.token)), "string");
+  // At most 3 files at once, and 30 unused uploads a day
+  const fourFiles = new FormData();
+  for (let i = 0; i < 4; i++) fourFiles.append("file", new Blob([PNG], { type: "image/png" }), "x.png");
+  const fourRes = await fetch(`${BASE}/api/upload-image?type=user`, { method: "POST", headers: { Authorization: `Bearer ${C.token}`, "CF-Connecting-IP": "10.250.1.2" }, body: fourFiles });
+  check("4 files in one upload → refused", fourRes.status, 400);
+  const U = await registerUser("pu", { complete: false });
+  let lastStatus = 0;
+  for (let i = 0; i < 31; i++) {
+    const one = new FormData();
+    one.append("file", new Blob([PNG], { type: "image/png" }), "x.png");
+    const res = await fetch(`${BASE}/api/upload-image?type=user`, { method: "POST", headers: { Authorization: `Bearer ${U.token}`, "CF-Connecting-IP": `10.250.2.${i}` }, body: one });
+    lastStatus = res.status;
+    if (res.status !== 200) break;
+  }
+  check("31st unused upload in a day → too_many_uploads", lastStatus, 429);
+  // Hourly clean-up: unused uploads older than 24 h are deleted, used ones kept
+  const usedKey = await uploadImage(A.token);
+  const unusedKey = await uploadImage(A.token);
+  await call("/api/posts", { method: "POST", token: A.token, body: { user_id: A.userId, photo_ids: [usedKey] } });
+  sql(`UPDATE uploads SET created_at = '2000-01-01T00:00:00.000Z' WHERE key IN ('${usedKey}', '${unusedKey}')`);
+  await sleep(1500);
+  // The local server can drop the first request after a direct database write
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await fetch(`${BASE}/__scheduled?cron=0+*+*+*+*`);
+      break;
+    } catch {
+      await sleep(1000);
+    }
+  }
+  await sleep(3000);
+  check("clean-up: unused upload deleted, used one kept", [(await fetch(`${BASE}/images/${unusedKey}`)).status, (await fetch(`${BASE}/images/${usedKey}`)).status], [404, 200]);
+  const plain = await fetch(`${BASE}/api/venues`, { headers: { Authorization: `Bearer ${A.token}` } });
+  check("JSON answers: nosniff + no-store", [plain.headers.get("x-content-type-options"), plain.headers.get("cache-control")], ["nosniff", "no-store"]);
+
+  const page = await fetch(`${BASE}/turnstile`);
+  const pageHtml = await page.text();
+  check("sign-up bot check page is served", [page.status, pageHtml.includes("cf-turnstile"), pageHtml.includes("data-sitekey=")], [200, true, true]);
 
   // ── Feed pages (10 at a time, then "before" the last one) ──
   for (let i = 0; i < 4; i++) {

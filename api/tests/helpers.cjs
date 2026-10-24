@@ -33,10 +33,25 @@ function resetDatabase() {
 }
 
 /** Starts `wrangler dev` on the test database and waits until it answers. */
+// The test server signs tokens with this throwaway secret (not the one in
+// .dev.vars), so tests can make tokens of a given age themselves
+const TEST_JWT_SECRET = "test-only-secret-not-used-anywhere-else";
+
+/** Signs a login token like the server does (HS256, base64 without "="). */
+function signToken(payload) {
+  const b64 = (text) => Buffer.from(text).toString("base64").replace(/=+$/, "");
+  const data = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify(payload))}`;
+  const signature = require("crypto").createHmac("sha256", TEST_JWT_SECRET).update(data).digest("base64").replace(/=+$/, "");
+  return `${data}.${signature}`;
+}
+
+/** The payload of a token (to re-sign it with another age). */
+const readToken = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64").toString());
+
 async function startServer() {
   const isWindows = process.platform === "win32";
   const dev = spawn(
-    `npx wrangler dev --port ${PORT} --ip 127.0.0.1 --test-scheduled --persist-to "${STATE_DIR}"`,
+    `npx wrangler dev --port ${PORT} --ip 127.0.0.1 --test-scheduled --persist-to "${STATE_DIR}" --var JWT_SECRET:${TEST_JWT_SECRET}`,
     { cwd: API_DIR, shell: true, detached: !isWindows },
   );
   let log = "";
@@ -139,7 +154,7 @@ function createContext() {
    */
   const registerUser = async (
     name,
-    { birth_date = "1995-01-01", complete = true, music = ["techno", "house", "jazz"], venue_types = ["nightclub", "bar", "rooftop"], ...extra } = {},
+    { birth_date = "1995-01-01", complete = true, verify = true, music = ["techno", "house", "jazz"], venue_types = ["nightclub", "bar", "rooftop"], ...extra } = {},
   ) => {
     const username = `${name}_${runId}`;
     const email = `${name}.${runId}@test.local`;
@@ -159,6 +174,8 @@ function createContext() {
     });
     if (res.status !== 200) throw new Error(`register ${name} failed: ${JSON.stringify(res.data)}`);
     const account = { ...res.data, username, email };
+    // Accounts must confirm their email before using the app (test mode hands back the code)
+    if (verify) await confirmEmail(account);
     if (complete) {
       const key = await uploadImage(account.token, "user");
       await call(`/api/user/${account.userId}`, {
@@ -171,7 +188,13 @@ function createContext() {
   };
 
   /** Registers a venue account (optionally public). */
-  const registerVenue = async (name, { publicVenue = true } = {}) => {
+  /** Confirms an account's email with the code sign-up returned (test mode). */
+  const confirmEmail = async (account) => {
+    const res = await call("/api/me/email/verify", { method: "POST", token: account.token, body: { code: account.test_code } });
+    if (res.status !== 200) throw new Error(`confirming ${account.email} failed: ${JSON.stringify(res.data)}`);
+  };
+
+  const registerVenue = async (name, { publicVenue = true, verify = true } = {}) => {
     const res = await call("/api/register", {
       method: "POST",
       body: {
@@ -184,13 +207,14 @@ function createContext() {
       },
     });
     if (res.status !== 200) throw new Error(`register venue ${name} failed: ${JSON.stringify(res.data)}`);
+    if (verify) await confirmEmail(res.data);
     if (publicVenue) {
       await call(`/api/venue/${res.data.userId}`, { method: "PUT", token: res.data.token, body: { public_status: 1 } });
     }
     return { ...res.data, username: `${name}_${runId}` };
   };
 
-  return { BASE, runId, call, check, sql, query, sleep, uploadImage, registerUser, registerVenue, results };
+  return { BASE, PNG, signToken, readToken, runId, call, check, sql, query, sleep, uploadImage, registerUser, registerVenue, results };
 }
 
 module.exports = { resetDatabase, startServer, createContext };

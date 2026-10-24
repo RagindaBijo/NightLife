@@ -192,7 +192,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 8,
     height: 52,
     paddingHorizontal: 14,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -233,7 +233,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   button: {
     height: 52,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,

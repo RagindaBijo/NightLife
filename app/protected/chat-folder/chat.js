@@ -1,10 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -19,6 +17,7 @@ import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 import { refreshUnread, subscribeInbox } from "../../../lib/unread";
 import { usePlan } from "../../../lib/plan";
+import SkeletonList from "../../../components/SkeletonList";
 
 const URGENT_MS = 3 * 3600 * 1000; // last 3 hours: the timer turns pink
 
@@ -34,7 +33,7 @@ export default function Chat() {
 }
 
 function Avatar({ uri, size = 54, ring }) {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const styles = useStyles();
   const inner = uri ? (
     <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />
@@ -45,9 +44,9 @@ function Avatar({ uri, size = 54, ring }) {
   );
   if (!ring) return inner;
   return (
-    <LinearGradient colors={GRADIENTS.brand} style={{ padding: 2.5, borderRadius: size }}>
+    <View style={[{ padding: 2.5, borderRadius: size }, { backgroundColor: COLORS.accent }]}>
       <View style={{ padding: 2, borderRadius: size, backgroundColor: COLORS.background }}>{inner}</View>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -63,7 +62,7 @@ function shortTime(iso, t) {
 }
 
 function ChatList() {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const plan = usePlan();
@@ -143,7 +142,7 @@ function ChatList() {
               </Pressable>
             </>
           ) : (
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <SkeletonList kind="row" />
           )}
         </View>
       </View>
@@ -207,9 +206,9 @@ function ChatList() {
             <Text style={styles.emptyTitle}>{t("chat.noChats")}</Text>
             <Text style={styles.emptyText}>{t("chat.noChatsHint")}</Text>
             <Pressable onPress={() => router.navigate("/protected/discover")} style={({ pressed }) => pressed && styles.pressed}>
-              <LinearGradient colors={GRADIENTS.brand} style={styles.primaryButton}>
+              <View style={[styles.primaryButton, { backgroundColor: COLORS.accent }]}>
                 <Text style={styles.primaryText}>{t("chat.goToDiscover")}</Text>
-              </LinearGradient>
+              </View>
             </Pressable>
           </View>
         ) : null
@@ -356,7 +355,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 6,
     height: 36,
     paddingHorizontal: 12,
-    borderRadius: 18,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -373,7 +372,7 @@ const useStyles = makeStyles((COLORS) => ({
     paddingVertical: 10,
     paddingHorizontal: 8,
     marginHorizontal: -8,
-    borderRadius: 18,
+    borderRadius: 12,
   },
   rowPressed: {
     backgroundColor: COLORS.surfacePressed,
@@ -468,12 +467,9 @@ const useStyles = makeStyles((COLORS) => ({
     padding: 24,
   },
   emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   emptyTitle: {
     color: COLORS.text,
@@ -492,7 +488,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 18,
     paddingVertical: 12,
     paddingHorizontal: 22,
-    borderRadius: 22,
+    borderRadius: 10,
   },
   primaryText: {
     color: COLORS.onImage,
@@ -503,7 +499,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 16,
     paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 14,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   secondaryText: {

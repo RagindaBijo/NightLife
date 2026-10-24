@@ -1,5 +1,4 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -22,9 +21,10 @@ import { usePostFeed } from "../../lib/usePostFeed";
 import { useI18n } from "../../lib/i18n";
 import { useNotificationCount } from "../../lib/notifications";
 import { makeStyles, useTheme } from "../../lib/theme-context";
+import SkeletonList from "../../components/SkeletonList";
 
 export default function Social() {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const navigation = useNavigation();
@@ -163,15 +163,10 @@ export default function Social() {
         accessibilityRole="button"
         accessibilityLabel={t("social.createPost")}
       >
-        <LinearGradient
-          colors={GRADIENTS.brand}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.createButton}
-        >
+        <View style={[styles.createButton, { backgroundColor: COLORS.accent }]}>
           <MaterialIcons name="add" size={20} color={COLORS.onImage} />
           <Text style={styles.createText}>{t("social.post")}</Text>
-        </LinearGradient>
+        </View>
       </Pressable>
     </View>
   );
@@ -208,7 +203,7 @@ export default function Social() {
               </Pressable>
             </>
           ) : (
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <SkeletonList kind="post" />
           )}
         </View>
       </View>
@@ -305,7 +300,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginBottom: 12,
     paddingHorizontal: 12,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: COLORS.surface,
   },
   searchInput: {
@@ -344,7 +339,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    borderRadius: 20,
+    borderRadius: 10,
     paddingVertical: 8,
     paddingLeft: 10,
     paddingRight: 14,
@@ -374,10 +369,7 @@ const useStyles = makeStyles((COLORS) => ({
     padding: 32,
   },
   emptyIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: COLORS.accentSoft,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },
@@ -397,7 +389,7 @@ const useStyles = makeStyles((COLORS) => ({
   retryButton: {
     marginTop: 16,
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 20,
   },

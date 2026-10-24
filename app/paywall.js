@@ -1,5 +1,4 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,30 +9,30 @@ import { useI18n } from "../lib/i18n";
 import { refreshPlan, setPlan, usePlan } from "../lib/plan";
 import { makeStyles, useTheme } from "../lib/theme-context";
 
-// What Plus includes today (same as PLAN_FEATURES / PLAN_LIMITS in api/src/shared.js).
-// `key` matches the ?feature= a locked spot opens the paywall with.
+// The Free vs paid table (same as PLAN_FEATURES / PLAN_LIMITS / VENUE_LIMITS in
+// api/src/shared.js). `key` matches the ?feature= a locked spot opens the
+// paywall with. Each column: "text" = paywall.compare.<key>.free|paid,
+// true = ✓, false = –.
 const PLUS_FEATURES = [
-  { key: "connects", icon: "hand-wave" },
-  { key: "chat_requests", icon: "message-plus" },
-  { key: "long_chats", icon: "timer-sand" },
-  { key: "keep_chats", icon: "pin" },
-  { key: "who_liked", icon: "heart-multiple" },
-  { key: "write_review", icon: "message-draw" },
-  { key: "undo_skip", icon: "undo-variant" },
-  { key: "events_tonight", icon: "weather-night" },
-  { key: "distance", icon: "map-marker-radius" },
-  { key: "badge", icon: "crown" },
+  { key: "connects", free: "text", paid: "text" },
+  { key: "chat_requests", free: "text", paid: "text" },
+  { key: "long_chats", free: "text", paid: "text" },
+  { key: "keep_chats", free: false, paid: "text" },
+  { key: "who_liked", free: false, paid: true },
+  { key: "write_review", free: false, paid: true },
+  { key: "undo_skip", free: false, paid: true },
+  { key: "events_tonight", free: false, paid: true },
+  { key: "distance", free: "text", paid: "text" },
+  { key: "badge", free: false, paid: true },
 ];
-
-// What Venue Pro includes (same as VENUE_LIMITS in api/src/shared.js)
 const VENUE_FEATURES = [
-  { key: "venue_boosts", icon: "rocket-launch" },
-  { key: "venue_stats", icon: "chart-bar" },
-  { key: "venue_photos", icon: "image-multiple" },
-  { key: "venue_posts", icon: "post" },
+  { key: "venue_boosts", free: false, paid: "text" },
+  { key: "venue_stats", free: "text", paid: "text" },
+  { key: "venue_photos", free: "text", paid: "text" },
+  { key: "venue_posts", free: "text", paid: "text" },
 ];
 
-// Prices are starting points from docs/business-model.md §3.3
+// Prices are starting points from docs/business-model.md (§3 people, §4 venues)
 const PRODUCTS = [
   { key: "plus_yearly", price: "59.99", perMonth: "4.99", period: "year", save: 50 },
   { key: "plus_monthly", price: "9.99", period: "month" },
@@ -50,7 +49,7 @@ export default function Paywall() {
   const { feature } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t, language } = useI18n();
   const styles = useStyles();
   const plan = usePlan();
@@ -126,22 +125,40 @@ export default function Paywall() {
 
   // The feature that opened the paywall comes first, highlighted
   const orderedFeatures = [...(isVenue ? VENUE_FEATURES : PLUS_FEATURES)].sort((a, b) => (b.key === feature) - (a.key === feature));
+  // One table cell: a value, a check or a dash
+  const cell = (item, column) => {
+    const value = item[column];
+    if (value === "text") {
+      return (
+        <Text style={[styles.cellText, column === "paid" && styles.cellPaid]}>
+          {t(`paywall.compare.${item.key}.${column}`)}
+        </Text>
+      );
+    }
+    return value ? (
+      <MaterialIcons name="check" size={20} color={COLORS.accent} />
+    ) : (
+      <MaterialIcons name="remove" size={20} color={COLORS.placeholder} />
+    );
+  };
+
   const featureList = (
-    <View style={styles.features}>
-      {orderedFeatures.map((item) => {
-        const highlighted = item.key === feature;
-        return (
-          <View key={item.key} style={[styles.featureRow, highlighted && styles.featureRowOn]}>
-            <View style={[styles.featureIcon, highlighted && styles.featureIconOn]}>
-              <MaterialCommunityIcons name={item.icon} size={20} color={highlighted ? COLORS.onAccent : COLORS.accent} />
-            </View>
-            <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>{t(`paywall.features.${item.key}.title`)}</Text>
-              <Text style={styles.featureSub}>{t(`paywall.features.${item.key}.text`)}</Text>
-            </View>
-          </View>
-        );
-      })}
+    <View style={styles.table}>
+      <View style={[styles.tableRow, styles.tableHead]}>
+        <View style={styles.labelCol} />
+        <Text style={[styles.colTitle, styles.valueCol]}>{t("paywall.compare.free")}</Text>
+        <Text style={[styles.colTitle, styles.valueCol, styles.cellPaid]}>{planName}</Text>
+      </View>
+      {orderedFeatures.map((item, index) => (
+        <View
+          key={item.key}
+          style={[styles.tableRow, index > 0 && styles.tableDivider, item.key === feature && styles.tableRowOn]}
+        >
+          <Text style={[styles.labelCol, styles.rowLabel]}>{t(`paywall.compare.${item.key}.label`)}</Text>
+          <View style={styles.valueCol}>{cell(item, "free")}</View>
+          <View style={styles.valueCol}>{cell(item, "paid")}</View>
+        </View>
+      ))}
       <Text style={styles.more}>{t("paywall.moreComing", { plan: planName })}</Text>
     </View>
   );
@@ -152,18 +169,18 @@ export default function Paywall() {
       // The list scrolls; Continue stays pinned at the bottom so it's always reachable
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
-          <LinearGradient colors={GRADIENTS.brand} style={styles.doneBadge}>
+          <View style={[styles.doneBadge, { backgroundColor: COLORS.accent }]}>
             <MaterialIcons name="check" size={48} color={COLORS.onAccent} />
-          </LinearGradient>
+          </View>
           <Text style={styles.title}>{t("paywall.doneTitle", { plan: planName })}</Text>
           <Text style={styles.subtitle}>{t("paywall.doneText", { date: until })}</Text>
           {featureList}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           <Pressable onPress={() => router.back()} style={({ pressed }) => [styles.ctaWrap, pressed && styles.pressed]}>
-            <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.cta}>
+            <View style={[styles.cta, { backgroundColor: COLORS.accent }]}>
               <Text style={styles.ctaText}>{t("paywall.continue")}</Text>
-            </LinearGradient>
+            </View>
           </Pressable>
         </View>
       </View>
@@ -238,11 +255,11 @@ export default function Paywall() {
       {/* Bottom: buy button and the small print */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         <Pressable onPress={() => setStep("confirm")} style={({ pressed }) => [styles.ctaWrap, pressed && styles.pressed]}>
-          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.cta}>
+          <View style={[styles.cta, { backgroundColor: COLORS.accent }]}>
             <Text style={styles.ctaText}>
               {t("paywall.cta", { price: selected.price, period: t(`paywall.per.${selected.period}`) })}
             </Text>
-          </LinearGradient>
+          </View>
         </Pressable>
         <Text style={styles.fine}>{t("paywall.renews")}</Text>
         {plan.mock_payments && <Text style={styles.testMode}>{t("paywall.testMode")}</Text>}
@@ -322,12 +339,12 @@ export default function Paywall() {
 }
 
 function Hero({ icon }) {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const styles = useStyles();
   return (
-    <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.hero}>
+    <View style={[styles.hero, { backgroundColor: COLORS.accent }]}>
       <MaterialCommunityIcons name={icon} size={44} color={COLORS.onAccent} />
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -362,15 +379,15 @@ const useStyles = makeStyles((COLORS) => ({
   hero: {
     width: 88,
     height: 88,
-    borderRadius: 28,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     transform: [{ rotate: "-6deg" }],
   },
   title: {
     color: COLORS.text,
-    fontSize: 26,
-    fontWeight: "900",
+    fontSize: 22,
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 18,
   },
@@ -382,53 +399,65 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 6,
     marginHorizontal: 12,
   },
-  features: {
+  // Free vs paid table
+  table: {
     alignSelf: "stretch",
-    gap: 8,
     marginTop: 22,
-  },
-  featureRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 12,
-    borderRadius: 16,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
   },
-  featureRowOn: {
-    borderWidth: 1.5,
-    borderColor: COLORS.accent,
-  },
-  featureIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  tableRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: 11,
+  },
+  tableHead: {
+    paddingBottom: 6,
+  },
+  tableDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.border,
+  },
+  // The feature that opened the paywall
+  tableRowOn: {
+    marginHorizontal: -12,
+    paddingHorizontal: 12,
     backgroundColor: COLORS.accentSoft,
   },
-  featureIconOn: {
-    backgroundColor: COLORS.accent,
-  },
-  featureText: {
+  labelCol: {
     flex: 1,
+    paddingRight: 8,
   },
-  featureTitle: {
-    color: COLORS.text,
-    fontSize: 15,
-    fontWeight: "800",
+  valueCol: {
+    width: 84,
+    alignItems: "center",
+    textAlign: "center",
   },
-  featureSub: {
+  colTitle: {
     color: COLORS.textSecondary,
     fontSize: 13,
-    lineHeight: 18,
-    marginTop: 2,
+    fontWeight: "700",
+  },
+  rowLabel: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  cellText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  cellPaid: {
+    color: COLORS.accent,
+    fontWeight: "700",
   },
   more: {
     color: COLORS.textSecondary,
     fontSize: 12,
     textAlign: "center",
-    marginTop: 4,
+    marginVertical: 10,
   },
   products: {
     alignSelf: "stretch",
@@ -441,7 +470,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 12,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -480,7 +509,7 @@ const useStyles = makeStyles((COLORS) => ({
   saveText: {
     color: "#111014",
     fontSize: 11,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   footer: {
     paddingHorizontal: 20,
@@ -495,14 +524,14 @@ const useStyles = makeStyles((COLORS) => ({
   },
   cta: {
     height: 54,
-    borderRadius: 27,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
   ctaText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   fine: {
     color: COLORS.textSecondary,
@@ -536,7 +565,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 20,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    borderRadius: 14,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   secondaryText: {
@@ -588,7 +617,7 @@ const useStyles = makeStyles((COLORS) => ({
   storeTitle: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "900",
+    fontWeight: "700",
     marginTop: 14,
     marginBottom: 6,
   },
@@ -614,7 +643,7 @@ const useStyles = makeStyles((COLORS) => ({
   payButton: {
     height: 52,
     marginTop: 18,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
@@ -622,7 +651,7 @@ const useStyles = makeStyles((COLORS) => ({
   payText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   cancel: {
     alignItems: "center",

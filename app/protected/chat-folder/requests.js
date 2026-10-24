@@ -1,6 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
@@ -8,6 +7,7 @@ import { api } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 import { refreshUnread, subscribeInbox } from "../../../lib/unread";
+import SkeletonList from "../../../components/SkeletonList";
 
 /**
  * Chat requests waiting for an answer, opened from the button on the chat list.
@@ -15,7 +15,7 @@ import { refreshUnread, subscribeInbox } from "../../../lib/unread";
  * chat list); declining removes the request.
  */
 export default function ChatRequests() {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const router = useRouter();
@@ -94,7 +94,7 @@ export default function ChatRequests() {
           {error ? (
             <Text style={styles.emptyText}>{error}</Text>
           ) : (
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <SkeletonList kind="row" />
           )}
         </View>
       </View>
@@ -160,9 +160,9 @@ export default function ChatRequests() {
                   style={({ pressed }) => pressed && styles.pressed}
                   accessibilityRole="button"
                 >
-                  <LinearGradient colors={GRADIENTS.brand} style={styles.acceptButton}>
+                  <View style={[styles.acceptButton, { backgroundColor: COLORS.accent }]}>
                     <Text style={styles.acceptText}>{t("chat.accept")}</Text>
-                  </LinearGradient>
+                  </View>
                 </Pressable>
               </View>
             )}
@@ -211,7 +211,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 10,
     padding: 12,
     marginBottom: 8,
-    borderRadius: 18,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -261,7 +261,7 @@ const useStyles = makeStyles((COLORS) => ({
   acceptButton: {
     height: 38,
     paddingHorizontal: 16,
-    borderRadius: 19,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -277,12 +277,9 @@ const useStyles = makeStyles((COLORS) => ({
     padding: 24,
   },
   emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   emptyTitle: {
     color: COLORS.text,

@@ -1,6 +1,4 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -10,12 +8,9 @@ import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
 import LanguageButton from "./LanguageButton";
 
-// Soft white radial glow, tinted per use
-const GLOW = require("../../assets/images/auth-glow.png");
-
 /**
  * Frame for the login / sign-up screens: always dark and branded (it doesn't
- * follow the light/dark setting), with soft colour glows and keyboard handling.
+ * follow the light/dark setting), plain dark background and keyboard handling.
  */
 export default function AuthScreen({ children, showBack = false, contentStyle }) {
   const insets = useSafeAreaInsets();
@@ -24,25 +19,6 @@ export default function AuthScreen({ children, showBack = false, contentStyle })
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <LinearGradient
-        colors={[C.backgroundTop, C.background, C.background]}
-        locations={[0, 0.45, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      {/* Soft glows: a violet one top-left and a pink one on the right */}
-      <Image
-        source={GLOW}
-        tintColor={C.accentStrong}
-        style={[styles.glow, styles.glowViolet]}
-        pointerEvents="none"
-      />
-      <Image
-        source={GLOW}
-        tintColor={C.accentPink}
-        style={[styles.glow, styles.glowPink]}
-        pointerEvents="none"
-      />
-
       {/* Scrolls the field being typed in to just above the keyboard */}
       <KeyboardAwareScrollView
         style={styles.flex}
@@ -88,23 +64,6 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: 24,
-  },
-  glow: {
-    position: "absolute",
-  },
-  glowViolet: {
-    width: 520,
-    height: 520,
-    top: -220,
-    left: -200,
-    opacity: 0.55,
-  },
-  glowPink: {
-    width: 440,
-    height: 440,
-    top: 140,
-    right: -240,
-    opacity: 0.3,
   },
   language: {
     position: "absolute",

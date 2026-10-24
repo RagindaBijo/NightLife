@@ -127,7 +127,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignSelf: "stretch",
     height: 46,
     marginTop: 16,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
@@ -143,7 +143,7 @@ const useStyles = makeStyles((COLORS) => ({
   banner: {
     marginTop: 16,
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.accentPink,
     backgroundColor: COLORS.surface,

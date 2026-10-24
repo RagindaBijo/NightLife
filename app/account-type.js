@@ -1,5 +1,4 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import AuthScreen from "../components/auth/AuthScreen";
@@ -15,7 +14,6 @@ const TYPES = [
     key: "personal",
     route: "/user-account-add",
     icon: "person",
-    gradient: ["#E0246A", "#FF3D81"],
     titleKey: "auth.personalAccount",
     points: ["personalPoint1", "personalPoint2", "personalPoint3"],
   },
@@ -23,7 +21,6 @@ const TYPES = [
     key: "venue",
     route: "/venue-account-add",
     icon: "storefront",
-    gradient: ["#FF3D81", "#FF8A3D"],
     titleKey: "auth.venueAccount",
     points: ["venuePoint1", "venuePoint2", "venuePoint3"],
   },
@@ -47,9 +44,9 @@ export default function AccountType() {
             accessibilityRole="button"
           >
             <View style={styles.cardHeader}>
-              <LinearGradient colors={type.gradient} style={styles.cardIcon}>
+              <View style={[styles.cardIcon, { backgroundColor: C.accent }]}>
                 <MaterialIcons name={type.icon} size={26} color="#FFFFFF" />
-              </LinearGradient>
+              </View>
               <View style={styles.cardHeading}>
                 <Text style={styles.cardTitle}>{t(type.titleKey)}</Text>
                 <Text style={styles.cardSubtitle}>{t(`auth.${type.key}Subtitle`)}</Text>
@@ -94,7 +91,7 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: 18,
-    borderRadius: 22,
+    borderRadius: 12,
     backgroundColor: "rgba(30, 29, 35, 0.85)",
     borderWidth: 1,
     borderColor: C.border,
@@ -112,7 +109,7 @@ const styles = StyleSheet.create({
   cardIcon: {
     width: 52,
     height: 52,
-    borderRadius: 16,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

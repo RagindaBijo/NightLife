@@ -136,7 +136,7 @@ function RatingText({ avg, count }) {
   if (!count) return <Text style={styles.previewMeta}>{t("venue.noRatings")}</Text>;
   return (
     <View style={styles.ratingRow}>
-      <MaterialIcons name="star" size={15} color={COLORS.gold} />
+      <MaterialCommunityIcons name="fire" size={16} color={COLORS.accentPink} />
       <Text style={styles.previewMeta}>
         <Text style={styles.ratingValue}>{avg}</Text> ({count})
       </Text>
@@ -537,10 +537,10 @@ export default function Maps() {
                       accessibilityState={{ selected: active }}
                     >
                       {option.value > 0 && (
-                        <MaterialIcons
-                          name="star"
-                          size={14}
-                          color={active ? COLORS.onAccent : COLORS.gold}
+                        <MaterialCommunityIcons
+                          name="fire"
+                          size={15}
+                          color={active ? COLORS.onAccent : COLORS.accentPink}
                         />
                       )}
                       <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
@@ -640,7 +640,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 8,
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingHorizontal: 12,
     ...shadow,
   },
@@ -653,7 +653,7 @@ const useStyles = makeStyles((COLORS) => ({
   filterButton: {
     width: 48,
     height: 48,
-    borderRadius: 16,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     alignItems: "center",
     justifyContent: "center",
@@ -690,7 +690,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: "rgba(255, 61, 129, 0.45)",
     backgroundColor: COLORS.surface,
@@ -765,7 +765,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   statusPill: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 14,
     ...shadow,
@@ -794,7 +794,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 10,
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 14,
     ...shadow,
   },
@@ -814,7 +814,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.surface,
-    borderRadius: 18,
+    borderRadius: 12,
     padding: 10,
     ...shadow,
   },
@@ -824,7 +824,7 @@ const useStyles = makeStyles((COLORS) => ({
   previewImage: {
     width: 84,
     height: 84,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   previewImagePlaceholder: {
     backgroundColor: COLORS.surfacePressed,
@@ -927,7 +927,7 @@ const useStyles = makeStyles((COLORS) => ({
   segment: {
     flexDirection: "row",
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 4,
   },
   segmentItem: {
@@ -986,7 +986,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginHorizontal: 20,
     marginTop: 8,
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
   },

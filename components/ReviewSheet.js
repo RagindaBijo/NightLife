@@ -176,7 +176,7 @@ const useStyles = makeStyles((COLORS) => ({
     maxHeight: 260,
     marginTop: 12,
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -202,7 +202,7 @@ const useStyles = makeStyles((COLORS) => ({
   primary: {
     flex: 1,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
@@ -215,7 +215,7 @@ const useStyles = makeStyles((COLORS) => ({
   secondary: {
     height: 48,
     paddingHorizontal: 18,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.background,

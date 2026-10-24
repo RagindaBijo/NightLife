@@ -1,6 +1,5 @@
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { memo, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { translate, useI18n } from "../lib/i18n";
@@ -46,7 +45,7 @@ export function timeAgo(value) {
  * onAuthorPress to make the author tappable (opens their profile).
  */
 const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAuthorPress }) {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const lastTap = useRef(0);
@@ -54,7 +53,11 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
   const images = post.post_images?.length ? post.post_images : post.post_image ? [post.post_image] : [];
   const [burst] = useState(() => new Animated.Value(0));
   const [likeScale] = useState(() => new Animated.Value(1));
-  const name = post.username || `User${post.user_id}`;
+  // Venues post under their venue name, shown in a different colour
+  const byVenue = String(post.user_type) === "2";
+  const name = byVenue
+    ? post.venue_name || translate("venue.fallbackTitle")
+    : post.username || `User${post.user_id}`;
 
   const popLike = () => {
     likeScale.setValue(0.8);
@@ -100,10 +103,21 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
           accessibilityRole={onAuthorPress ? "button" : undefined}
           accessibilityLabel={onAuthorPress ? t("post.openProfile", { name }) : undefined}
         >
-          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.avatarRing}>
-            <Image source={{ uri: post.user_image }} style={styles.avatar} contentFit="cover" />
-          </LinearGradient>
-          <Text style={styles.username} numberOfLines={1}>
+          <View style={[styles.avatarRing, { backgroundColor: COLORS.accent }]}>
+            {post.user_image ? (
+              <Image source={{ uri: post.user_image }} style={styles.avatar} contentFit="cover" />
+            ) : (
+              // No photo yet: a plain icon (venues without a cover get a storefront)
+              <View style={[styles.avatar, styles.avatarEmpty]}>
+                <MaterialIcons
+                  name={String(post.user_type) === "2" ? "storefront" : "person"}
+                  size={16}
+                  color={COLORS.textSecondary}
+                />
+              </View>
+            )}
+          </View>
+          <Text style={[styles.username, byVenue && styles.usernameVenue]} numberOfLines={1}>
             {name}
           </Text>
         </Pressable>
@@ -219,11 +233,18 @@ const useStyles = makeStyles((COLORS) => ({
     borderColor: COLORS.background,
     backgroundColor: COLORS.surfacePressed,
   },
+  avatarEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   username: {
     flexShrink: 1,
     color: COLORS.text,
     fontSize: 15,
     fontWeight: "700",
+  },
+  usernameVenue: {
+    color: COLORS.accentPink,
   },
   optionsButton: {
     marginLeft: 8,
@@ -255,7 +276,7 @@ const useStyles = makeStyles((COLORS) => ({
     paddingVertical: 5,
     paddingLeft: 8,
     paddingRight: 11,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: "rgba(17, 16, 20, 0.55)",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255, 255, 255, 0.25)",

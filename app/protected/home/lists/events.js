@@ -3,7 +3,6 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -20,6 +19,7 @@ import { interests } from "../../../../lib/toggles";
 import { useI18n } from "../../../../lib/i18n";
 import { usePlan } from "../../../../lib/plan";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import SkeletonList from "../../../../components/SkeletonList";
 
 const CARD_TAGS = 2; // music styles shown on each card
 // Events are filtered by their music, and (Plus) "tonight only"
@@ -222,7 +222,7 @@ export default function Events() {
     if (!events) {
       return (
         <View style={styles.message}>
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <SkeletonList kind="card" />
         </View>
       );
     }
@@ -328,7 +328,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 8,
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     paddingHorizontal: 12,
   },
   searchInput: {
@@ -355,7 +355,7 @@ const useStyles = makeStyles((COLORS) => ({
   imageWrapper: {
     width: "100%",
     aspectRatio: 5 / 3,
-    borderRadius: 20,
+    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: COLORS.surfacePressed,
   },
@@ -376,7 +376,7 @@ const useStyles = makeStyles((COLORS) => ({
     paddingTop: 5,
     paddingBottom: 6,
     paddingHorizontal: 8,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
   },
@@ -389,7 +389,7 @@ const useStyles = makeStyles((COLORS) => ({
   dateDay: {
     color: "#1C1A1F",
     fontSize: 20,
-    fontWeight: "900",
+    fontWeight: "700",
     lineHeight: 22,
   },
   interestButton: {

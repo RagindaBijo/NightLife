@@ -1,5 +1,4 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
@@ -12,7 +11,7 @@ import { makeStyles, useTheme } from "../lib/theme-context";
  *   plan: from usePlan(); onBoost(): asks and boosts; boosting: request running
  */
 export default function VenueProCard({ plan, onBoost, boosting }) {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t, language } = useI18n();
   const styles = useStyles();
   const router = useRouter();
@@ -26,9 +25,9 @@ export default function VenueProCard({ plan, onBoost, boosting }) {
         style={({ pressed }) => [styles.card, styles.cardFree, pressed && styles.pressed]}
         accessibilityRole="button"
       >
-        <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.icon}>
+        <View style={[styles.icon, { backgroundColor: COLORS.accent }]}>
           <MaterialCommunityIcons name="rocket-launch" size={22} color={COLORS.onAccent} />
-        </LinearGradient>
+        </View>
         <View style={styles.text}>
           <Text style={styles.title}>{t("venuePro.title")}</Text>
           <Text style={styles.sub}>{t("venuePro.pitch")}</Text>
@@ -51,9 +50,9 @@ export default function VenueProCard({ plan, onBoost, boosting }) {
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.icon}>
+        <View style={[styles.icon, { backgroundColor: COLORS.accent }]}>
           <MaterialCommunityIcons name="rocket-launch" size={22} color={COLORS.onAccent} />
-        </LinearGradient>
+        </View>
         <View style={styles.text}>
           <Text style={styles.title}>{t("venuePro.titleActive")}</Text>
           <Text style={styles.sub}>{t("venuePro.boostsLeft", { count: left, total: boosts?.limit ?? 7 })}</Text>
@@ -82,7 +81,7 @@ export default function VenueProCard({ plan, onBoost, boosting }) {
           style={({ pressed }) => [(boosting || left === 0) && styles.disabled, pressed && styles.pressed]}
           accessibilityRole="button"
         >
-          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.boostButton}>
+          <View style={[styles.boostButton, { backgroundColor: COLORS.accent }]}>
             {boosting ? (
               <ActivityIndicator color={COLORS.onAccent} />
             ) : (
@@ -91,7 +90,7 @@ export default function VenueProCard({ plan, onBoost, boosting }) {
                 <Text style={styles.boostText}>{left === 0 ? t("venuePro.noBoosts") : t("venuePro.boostNow")}</Text>
               </>
             )}
-          </LinearGradient>
+          </View>
         </Pressable>
       )}
       <Text style={styles.hint}>{t("venuePro.boostHint")}</Text>
@@ -103,7 +102,7 @@ const useStyles = makeStyles((COLORS) => ({
   card: {
     marginTop: 16,
     padding: 14,
-    borderRadius: 18,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
     borderWidth: 1.5,
     borderColor: COLORS.accent,
@@ -121,7 +120,7 @@ const useStyles = makeStyles((COLORS) => ({
   icon: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -155,7 +154,7 @@ const useStyles = makeStyles((COLORS) => ({
   boostButton: {
     height: 46,
     marginTop: 14,
-    borderRadius: 23,
+    borderRadius: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -164,7 +163,7 @@ const useStyles = makeStyles((COLORS) => ({
   boostText: {
     color: COLORS.onAccent,
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   boostedButton: {
     backgroundColor: COLORS.accentSoft,

@@ -1,3 +1,5 @@
+import { reportError } from "./alerts";
+import { emailTestMode, sendCode, useCode } from "./email";
 import {
   HttpError,
   IMAGE_DOMAIN,
@@ -54,16 +56,22 @@ export { ChatRoom };
 // JWT helpers
 // ────────────────────────────────────────────────
 
+// A login lasts this long after its last use: the server renews the token
+// (at most once a day) while the app is used
+const TOKEN_DAYS = 30;
+const RENEW_AFTER_S = 24 * 3600;
+
 /**
  * Creates a signed JWT (HS256).
- * Token expires in 7 days.
+ * Token expires TOKEN_DAYS after it's made; while used it's renewed.
  * @param {number|string} userId
  * @param {number} userType  – 1 = regular user, 2 = venue
  * @param {string} secret
  * @param {number} version   – login_data.token_version; raising it revokes older tokens
+ * @param {string} [sid]      – sessions.id of this login (logging out deletes it)
  * @returns {Promise<string>} JWT string
  */
-async function generateToken(userId, userType, secret, version = 0) {
+async function generateToken(userId, userType, secret, version = 0, sid) {
   // JWT header
   const header = { alg: "HS256", typ: "JWT" };
 
@@ -72,7 +80,9 @@ async function generateToken(userId, userType, secret, version = 0) {
     userId,
     userType,
     ver: version,
-    exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600, // 7 days
+    sid,
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + TOKEN_DAYS * 24 * 3600,
   };
 
   // Base64url-encode header & payload (strip padding)
@@ -111,6 +121,46 @@ async function generateToken(userId, userType, secret, version = 0) {
  * @param {string} secret
  * @returns {Promise<object|null>}
  */
+/**
+ * Hourly: photos uploaded more than 24 hours ago that no post, profile, venue
+ * or event uses are deleted from R2. Used ones are just forgotten. Returns how
+ * many were deleted. Works through at most 200 per run.
+ */
+async function cleanUpUploads(env) {
+  // One query: the oldest waiting uploads, each marked used or not.
+  // Lists (post photos, venue gallery) are comma-separated keys; instr() is
+  // used because D1 refuses LIKE patterns this long.
+  const { results } = await env.DB.prepare(
+    `SELECT u.key,
+            (EXISTS (SELECT 1 FROM posts p WHERE p.photo_id = u.key OR instr(p.photo_ids, u.key) > 0)
+             OR EXISTS (SELECT 1 FROM user_profile up WHERE up.profile_photo = u.key)
+             OR EXISTS (SELECT 1 FROM venue_profile vp WHERE instr(vp.photo_ids, u.key) > 0)
+             OR EXISTS (SELECT 1 FROM events e WHERE e.photo_id = u.key)) AS used
+     FROM uploads u
+     WHERE u.created_at < ?
+     ORDER BY u.created_at
+     LIMIT 200`,
+  )
+    .bind(new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+    .all();
+  if (results.length === 0) return 0;
+
+  const unused = results.filter((row) => !row.used).map((row) => row.key);
+  if (unused.length > 0) await env.R2.delete(unused);
+  await env.DB.batch(results.map(({ key }) => env.DB.prepare("DELETE FROM uploads WHERE key = ?").bind(key)));
+  return unused.length;
+}
+
+/** Starts a login session (one per phone) and returns its id. */
+async function newSession(db, userId) {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.prepare("INSERT INTO sessions (id, user_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)")
+    .bind(id, userId, now, now)
+    .run();
+  return id;
+}
+
 async function verifyToken(token, secret) {
   try {
     const [encodedHeader, encodedPayload, encodedSignature] = token.split(".");
@@ -321,7 +371,33 @@ const ALLOWED_IMAGE_TYPES = {
   "image/heif": { contentType: "image/heif", extension: "heif" },
 };
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB per file
-const MAX_FILES_PER_UPLOAD = 10;
+
+/**
+ * Checks a file's first bytes, so a file is really the image type the phone
+ * says it is (the declared type alone can be anything).
+ */
+async function looksLikeImage(file, contentType) {
+  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const ascii = (from, to) => String.fromCharCode(...b.slice(from, to));
+  switch (contentType) {
+    case "image/jpeg":
+      return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    case "image/png":
+      return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v);
+    case "image/webp":
+      return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+    case "image/heic":
+    case "image/heif":
+      // ISO media file: "ftyp" then a HEIF brand
+      return ascii(4, 8) === "ftyp" && ["heic", "heix", "hevc", "hevx", "mif1", "msf1", "heim", "heis"].includes(ascii(8, 12));
+    default:
+      return false;
+  }
+}
+const MAX_FILES_PER_UPLOAD = 3; // the most one post can have
+// Uploads not used yet (by a post, profile, venue or event) one account may
+// have in 24 hours; the hourly clean-up deletes unused ones after that
+const MAX_PENDING_UPLOADS = 30;
 
 /**
  * Deletes every R2 object under a prefix.
@@ -374,6 +450,77 @@ const VENUE_EXTRAS_SQL = `
   (SELECT ROUND(AVG(r.rating), 1) FROM venue_ratings r WHERE r.venue_id = v.id) AS rating_avg,
   (SELECT COUNT(*) FROM venue_ratings r WHERE r.venue_id = v.id) AS rating_count`;
 
+// ── Bot check at sign-up (Cloudflare Turnstile) ──
+
+/**
+ * The small page the app shows in a web view on the register screen: it runs
+ * the Turnstile widget and hands the result to the app (postMessage).
+ * TURNSTILE_SITE_KEY is public (wrangler.toml [vars]).
+ */
+function turnstilePage(siteKey) {
+  const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:transparent;display:flex;justify-content:center}</style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+<div class="cf-turnstile"
+  data-sitekey="${siteKey}"
+  data-theme="dark"
+  data-size="flexible"
+  data-appearance="interaction-only"
+  data-language="auto"
+  data-callback="onToken"
+  data-expired-callback="onExpired"
+  data-error-callback="onError"
+  data-before-interactive-callback="onNeedsClick"
+  data-after-interactive-callback="onClickDone"></div>
+<script>
+  function send(message) {
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
+  }
+  function onToken(token) { send({ type: "token", token: token }); }
+  function onExpired() { send({ type: "expired" }); }
+  function onError() { send({ type: "error" }); }
+  // Cloudflare wants a click: the app makes the widget visible for it
+  function onNeedsClick() { send({ type: "interactive", on: true }); }
+  function onClickDone() { send({ type: "interactive", on: false }); }
+</script>
+</body>
+</html>`;
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+/**
+ * Asks Cloudflare whether a Turnstile token is real. Without TURNSTILE_SECRET
+ * (local development and tests) the check is skipped.
+ */
+async function verifyTurnstile(env, token, ip) {
+  if (!env.TURNSTILE_SECRET) return true;
+  if (typeof token !== "string" || !token) return false;
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET);
+  form.append("response", token);
+  if (ip) form.append("remoteip", ip);
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+    const outcome = await res.json();
+    return outcome.success === true;
+  } catch (err) {
+    console.error("Turnstile check failed:", err.message);
+    return false;
+  }
+}
+
 function formatVenue(venue) {
   return {
     ...venue,
@@ -389,8 +536,10 @@ function formatVenue(venue) {
 // Main Worker entry point
 // ────────────────────────────────────────────────
 
-export default {
-  async fetch(request, env, ctx) {
+// Renewed login tokens, handed back on the response (see `fetch` below)
+const renewedTokens = new WeakMap();
+
+async function handleRequest(request, env, ctx) {
     const { pathname, searchParams } = new URL(request.url);
     const method = request.method;
 
@@ -422,16 +571,48 @@ export default {
     let user = token ? await verifyToken(token, JWT_SECRET) : null;
     // `user` is either the decoded payload { userId, userType, ver, exp } or null
 
-    // Revocation: the account must still exist and the token must carry its
-    // current version (raised on password change). Older tokens have no
-    // version and count as 0.
+    // Revocation: the account must still exist, the token must carry its
+    // current version (raised on password change), and its login session must
+    // still exist (deleted on log out). Older tokens have no version (= 0) and
+    // no session; they still work until they expire.
     if (user) {
       const account = await env.DB.prepare(
-        "SELECT token_version FROM login_data WHERE id = ?",
+        `SELECT token_version, email_verified_at IS NOT NULL AS verified,
+                (? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE id = ? AND user_id = login_data.id)) AS live
+         FROM login_data WHERE id = ?`,
       )
-        .bind(user.userId)
+        .bind(user.sid ?? null, user.sid ?? null, user.userId)
         .first();
-      if (!account || account.token_version !== (user.ver ?? 0)) user = null;
+      if (!account || account.token_version !== (user.ver ?? 0) || !account.live) user = null;
+      else user.emailVerified = !!account.verified;
+    }
+
+    // An account has to confirm its email before using the app. Until then
+    // only these work: confirming, logging out, reading the own login record
+    // (the app checks it on start), the push token and deleting the account.
+    if (user && !user.emailVerified) {
+      const { pathname: path } = new URL(request.url);
+      const allowed =
+        path === "/api/me/email/send-code" ||
+        path === "/api/me/email/verify" ||
+        path === "/api/logout" ||
+        path === "/api/push-token" ||
+        path === `/api/login/${user.userId}` ||
+        (request.method === "DELETE" && path === `/api/user/${user.userId}`);
+      if (!allowed) {
+        return json({ error: "Confirm your email first", code: "email_not_verified" }, 403);
+      }
+    }
+
+    // Renewal: a token older than a day gets a fresh one (same login, a new
+    // TOKEN_DAYS), and the session is marked as used
+    if (user?.sid && Math.floor(Date.now() / 1000) - (user.iat ?? 0) > RENEW_AFTER_S) {
+      renewedTokens.set(request, await generateToken(user.userId, user.userType, JWT_SECRET, user.ver ?? 0, user.sid));
+      ctx.waitUntil(
+        env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ?")
+          .bind(new Date().toISOString(), user.sid)
+          .run(),
+      );
     }
 
     // Rate limiting: too many requests in a minute → 429 "rate_limited".
@@ -457,6 +638,12 @@ export default {
       // IMAGE ROUTES (R2)
       // ════════════════════════════════════════════
 
+      // GET /turnstile  – The bot check shown on the register screen
+      if (route("GET", /^\/turnstile$/)) {
+        if (!env.TURNSTILE_SITE_KEY) return json({ error: "Not found" }, 404);
+        return turnstilePage(env.TURNSTILE_SITE_KEY);
+      }
+
       // GET /images/:key  – Serve an image from R2
       if ((match = route("GET", /^\/images\/(.+)$/))) {
         const object = await env.R2.get(match[1]);
@@ -467,7 +654,8 @@ export default {
           headers: {
             "Content-Type": object.httpMetadata.contentType || "image/jpeg",
             "Access-Control-Allow-Origin": "*",
-            "Cache-Control": "public, max-age=31536000", // 1 year
+            // A day: deleted photos don't linger in phones' caches for long
+            "Cache-Control": "public, max-age=86400",
             "X-Content-Type-Options": "nosniff",
           },
         });
@@ -534,6 +722,9 @@ export default {
           if (file.size > MAX_IMAGE_BYTES) {
             return json({ error: "Image is too large (max 10 MB)" }, 400);
           }
+          if (!(await looksLikeImage(file, ALLOWED_IMAGE_TYPES[file.type].contentType))) {
+            return json({ error: "This file isn't a real image", code: "invalid_image" }, 400);
+          }
         }
 
         const type = searchParams.get("type") || "user";
@@ -575,6 +766,16 @@ export default {
           folder = userImagePrefix(user.userId);
         }
 
+        // Storage abuse: only so many uploads waiting to be used
+        const { pending } = await env.DB.prepare(
+          "SELECT COUNT(*) AS pending FROM uploads WHERE user_id = ? AND created_at > ?",
+        )
+          .bind(user.userId, new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+          .first();
+        if (pending + files.length > MAX_PENDING_UPLOADS) {
+          throw new HttpError(429, "Too many uploads, try again later", "too_many_uploads");
+        }
+
         const keys = [];
         const urls = [];
 
@@ -589,6 +790,18 @@ export default {
           keys.push(key);
           urls.push(toImageUrl(key));
         }
+
+        // Remembered until the clean-up checks they're used
+        const createdAt = new Date().toISOString();
+        await env.DB.batch(
+          keys.map((key) =>
+            env.DB.prepare("INSERT OR IGNORE INTO uploads (key, user_id, created_at) VALUES (?, ?, ?)").bind(
+              key,
+              user.userId,
+              createdAt,
+            ),
+          ),
+        );
 
         // `key` / `url` (first file) are what single-image screens read
         return json({ keys, urls, key: keys[0], url: urls[0] });
@@ -635,6 +848,10 @@ export default {
         }
         if (passwordProblems(body.password).length > 0) {
           throw new HttpError(400, "Password is too weak", "weak_password");
+        }
+        // Not a bot (Cloudflare Turnstile, done on the register screen)
+        if (!(await verifyTurnstile(env, body.turnstile_token, clientIp))) {
+          throw new HttpError(403, "Please complete the check that you're not a robot", "bot_check_failed");
         }
         if (userType === 1 && (!firstName || !lastName)) {
           throw new HttpError(400, "Missing required fields", "missing_fields");
@@ -699,9 +916,17 @@ export default {
         }
 
         const userId = inserted.meta.last_row_id;
-        const token = await generateToken(userId, userType, JWT_SECRET);
+        const token = await generateToken(userId, userType, JWT_SECRET, 0, await newSession(env.DB, userId));
 
-        return json({ token, userId, userType });
+        // A code to confirm the email. The account works fully without it.
+        let code = {};
+        try {
+          code = await sendCode(env, { userId, email, purpose: "verify", language: body.language });
+        } catch (err) {
+          console.error("Sign-up code not sent:", err.message);
+        }
+
+        return json({ token, userId, userType, email_verified: false, test_code: code.test_code });
       }
 
       // POST /api/login  – Authenticate and return JWT
@@ -717,7 +942,7 @@ export default {
 
         // Emails are stored lower-case now; lower() also matches older accounts
         const account = await env.DB.prepare(
-          "SELECT id, password, user_type, token_version FROM login_data WHERE lower(email) = ?",
+          "SELECT id, password, user_type, token_version, email_verified_at FROM login_data WHERE lower(email) = ?",
         )
           .bind(email)
           .first();
@@ -731,9 +956,97 @@ export default {
           account.user_type,
           JWT_SECRET,
           account.token_version,
+          await newSession(env.DB, account.id),
         );
 
-        return json({ token, userId: account.id, userType: account.user_type });
+        return json({ token, userId: account.id, userType: account.user_type, email_verified: !!account.email_verified_at });
+      }
+
+      // POST /api/me/email/send-code  { language }  – A (new) code to confirm the email
+      // Answer: { sent, test_code? }  (test_code only in test mode)
+      if (route("POST", /^\/api\/me\/email\/send-code$/)) {
+        requireUser(user);
+        await rateLimit(env.AUTH_LIMITER, `auth:${clientIp}`);
+        const account = await env.DB.prepare("SELECT email, email_verified_at FROM login_data WHERE id = ?")
+          .bind(user.userId)
+          .first();
+        if (!account) return json({ error: "Not found" }, 404);
+        if (account.email_verified_at) throw new HttpError(409, "Your email is already confirmed", "already_verified");
+        const { language } = await request.json().catch(() => ({}));
+        return json(await sendCode(env, { userId: user.userId, email: account.email, purpose: "verify", language }));
+      }
+
+      // POST /api/me/email/verify  { code }  – Confirms the email with the code
+      if (route("POST", /^\/api\/me\/email\/verify$/)) {
+        requireUser(user);
+        await rateLimit(env.AUTH_LIMITER, `auth:${clientIp}`);
+        const { code } = await readJson(request);
+        await useCode(env, { userId: user.userId, purpose: "verify", code });
+        await env.DB.prepare("UPDATE login_data SET email_verified_at = ? WHERE id = ?")
+          .bind(new Date().toISOString(), user.userId)
+          .run();
+        return json({ email_verified: true });
+      }
+
+      // POST /api/password/forgot  { email, language }  – Emails a code to reset the password.
+      // Always answers { sent: true }, so it never tells whether an email has an account
+      // (test mode also returns test_code when the account exists).
+      if (route("POST", /^\/api\/password\/forgot$/)) {
+        await rateLimit(env.AUTH_LIMITER, `auth:${clientIp}`);
+        const body = await readJson(request);
+        const email = normalizeEmail(body.email);
+        const account = email
+          ? await env.DB.prepare("SELECT id, email FROM login_data WHERE lower(email) = ?").bind(email).first()
+          : null;
+        if (!account) return json({ sent: true });
+        try {
+          const code = await sendCode(env, { userId: account.id, email: account.email, purpose: "reset", language: body.language });
+          return json({ sent: true, test_code: code.test_code });
+        } catch (err) {
+          if (err.code === "code_recently_sent") throw err;
+          console.error("Reset code not sent:", err.message);
+          return json({ sent: true });
+        }
+      }
+
+      // POST /api/password/reset  { email, code, password }  – Sets a new password with the
+      // emailed code. Every phone is logged out; the user then logs in with the new password.
+      if (route("POST", /^\/api\/password\/reset$/)) {
+        await rateLimit(env.AUTH_LIMITER, `auth:${clientIp}`);
+        const body = await readJson(request);
+        const email = normalizeEmail(body.email);
+        const account = email
+          ? await env.DB.prepare("SELECT id FROM login_data WHERE lower(email) = ?").bind(email).first()
+          : null;
+        if (!account) throw new HttpError(400, "The code is wrong or has expired", "invalid_code");
+        if (passwordProblems(body.password).length > 0) {
+          throw new HttpError(400, "Password is too weak", "weak_password");
+        }
+        await useCode(env, { userId: account.id, purpose: "reset", code: body.code });
+        const now = new Date().toISOString();
+        await env.DB.batch([
+          // The code proved the inbox is theirs, so the email counts as confirmed too
+          env.DB.prepare(
+            `UPDATE login_data SET password = ?, token_version = token_version + 1,
+               email_verified_at = COALESCE(email_verified_at, ?), update_date = ? WHERE id = ?`,
+          ).bind(await hashPassword(body.password), now, now, account.id),
+          env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(account.id),
+          env.DB.prepare("DELETE FROM push_tokens WHERE user_id = ?").bind(account.id),
+        ]);
+        return json({ success: true });
+      }
+
+      // POST /api/logout  – Ends this phone's login: its token stops working at
+      // once (even a copy), and the phone stops getting push notifications
+      if (route("POST", /^\/api\/logout$/)) {
+        requireUser(user);
+        if (user.sid) {
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM push_tokens WHERE session_id = ?").bind(user.sid),
+            env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(user.sid),
+          ]);
+        }
+        return json({ success: true });
       }
 
       // GET /api/login/:id  – Get own login record (no password)
@@ -745,12 +1058,14 @@ export default {
         if (id !== user.userId) return json({ error: "Forbidden" }, 403);
 
         const record = await env.DB.prepare(
-          "SELECT id, email, user_type, last_active, create_date, update_date FROM login_data WHERE id = ?",
+          "SELECT id, email, user_type, last_active, create_date, update_date, email_verified_at FROM login_data WHERE id = ?",
         )
           .bind(id)
           .first();
 
-        return record ? json(record) : json({ error: "Not found" }, 404);
+        if (!record) return json({ error: "Not found" }, 404);
+        const { email_verified_at, ...rest } = record;
+        return json({ ...rest, email_verified: !!email_verified_at, email_test_mode: emailTestMode(env) });
       }
 
       // PUT /api/login/:id  – Update own password / last_active
@@ -808,7 +1123,9 @@ export default {
           )
             .bind(id)
             .first();
-          const token = await generateToken(id, user.userType, JWT_SECRET, token_version);
+          // Every other phone's session ends; this phone gets a new one
+          await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id).run();
+          const token = await generateToken(id, user.userType, JWT_SECRET, token_version, await newSession(env.DB, id));
           return json({ success: true, token });
         }
         return json({ success: true });
@@ -908,6 +1225,7 @@ export default {
       // PUT /api/user/:id  – Update own user profile (regular users only)
       if ((match = route("PUT", /^\/api\/user\/([^/]+)$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         const userId = parseId(match[1]);
 
         // Must be the owner and a regular user (type 1)
@@ -1015,12 +1333,20 @@ export default {
         }
 
         const account = await env.DB.prepare(
-          "SELECT id FROM login_data WHERE id = ?",
+          "SELECT id, password FROM login_data WHERE id = ?",
         )
           .bind(userId)
           .first();
 
         if (!account) return json({ error: "User not found" }, 404);
+
+        // A stolen token or an unlocked phone alone must not be enough
+        await rateLimit(env.AUTH_LIMITER, `auth:${clientIp}`);
+        // No body at all counts as no password
+        const { password } = await request.json().catch(() => ({}));
+        if (!(await verifyPassword(typeof password === "string" ? password : "", account.password))) {
+          throw new HttpError(403, "Password is wrong", "wrong_password");
+        }
 
         // Collect the venue's events so their image folders can be removed too
         const { results: ownedEvents } = await env.DB.prepare(
@@ -1723,6 +2049,7 @@ export default {
       // PUT /api/venue/:id  – Update own venue profile (venues only)
       if ((match = route("PUT", /^\/api\/venue\/([^/]+)$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         const userId = parseId(match[1]);
 
         // Must be the owner and a venue (type 2)
@@ -1848,6 +2175,7 @@ export default {
       // PUT / DELETE /api/venues/:id/favorite  – Favorite / unfavorite a venue
       if ((match = toggleRoute(/^\/api\/venues\/([^/]+)\/favorite$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         const venueId = parseId(match[1]);
 
         const venue = await env.DB.prepare(
@@ -1870,6 +2198,7 @@ export default {
       // PUT / DELETE /api/venues/:id/rating  – Rate a venue 1–5 / remove own rating
       if ((match = toggleRoute(/^\/api\/venues\/([^/]+)\/rating$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         if (user.userType !== 1) {
           return json({ error: "Only users can rate venues" }, 403);
         }
@@ -2056,6 +2385,7 @@ export default {
       // POST /api/events  – Create event (venues only)
       if (route("POST", /^\/api\/events$/)) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         if (user.userType !== 2) {
           return json({ error: "Only venues can do this" }, 403);
         }
@@ -2135,6 +2465,7 @@ export default {
       // PUT / DELETE /api/events/:id/interest  – Mark / unmark interest in an event
       if ((match = toggleRoute(/^\/api\/events\/([^/]+)\/interest$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         const eventId = parseId(match[1]);
 
         const event = await env.DB.prepare(`${EVENT_SELECT} AND e.id = ?`)
@@ -2155,6 +2486,7 @@ export default {
       // PUT /api/events/:id  – Update event (owner venue only)
       if ((match = route("PUT", /^\/api\/events\/([^/]+)$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         if (user.userType !== 2) {
           return json({ error: "Only venues can do this" }, 403);
         }
@@ -2301,7 +2633,16 @@ export default {
             p.user_id,
             (SELECT ld.user_type FROM login_data ld WHERE ld.id = p.user_id) AS user_type,
             up.username,
-            up.profile_photo AS user_image,
+            -- Venues have no personal profile: their name comes from the venue
+            (SELECT vp.title FROM venue_profile vp WHERE vp.id = p.user_id) AS venue_name,
+            -- People: their profile photo. Venues: their cover (first gallery photo)
+            COALESCE(
+              up.profile_photo,
+              (SELECT CASE WHEN instr(vp.photo_ids, ',') > 0
+                           THEN substr(vp.photo_ids, 1, instr(vp.photo_ids, ',') - 1)
+                           ELSE NULLIF(vp.photo_ids, '') END
+               FROM venue_profile vp WHERE vp.id = p.user_id)
+            ) AS user_image,
             p.photo_id AS post_image,
             p.photo_ids,
             p.photo_ratio,
@@ -2330,9 +2671,7 @@ export default {
             post_image: toImageUrl(post.post_image),
             // All the post's photos in order (older posts have just the one)
             post_images: (photo_ids ? splitList(photo_ids) : [post.post_image]).filter(Boolean).map(toImageUrl),
-            user_image:
-              toImageUrl(post.user_image) ||
-              "https://picsum.photos/50/50?random=" + post.user_id, // fallback avatar
+            user_image: toImageUrl(post.user_image) || null, // no photo: the app shows an icon
             isLiked: !!post.isLiked,
           })),
         );
@@ -2437,6 +2776,7 @@ export default {
       // PUT / DELETE /api/posts/:id/like  – Like / unlike a post
       if ((match = toggleRoute(/^\/api\/posts\/([^/]+)\/like$/))) {
         requireUser(user);
+        await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`); // 30 a minute against scripts
         const postId = parseId(match[1]);
 
         const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ?")
@@ -2553,14 +2893,40 @@ export default {
         );
       }
       console.error(`Unhandled error on ${method} ${pathname}:`, err);
+      reportError(env, ctx, { where: `${method} ${pathname}`, err, userId: user?.userId });
       return json({ error: "Server error" }, 500);
     }
+}
+
+export default {
+  // A renewed login token goes back in the X-New-Token header; the app saves it
+  async fetch(request, env, ctx) {
+    const response = await handleRequest(request, env, ctx);
+    const renewed = renewedTokens.get(request);
+    if (!renewed || response.status === 101) return response; // 101: WebSocket
+    const headers = new Headers(response.headers);
+    headers.set("X-New-Token", renewed);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 
   // Cron (see wrangler.toml): removes ended chats so those pairs can meet again
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(
-      cleanUpExpiredChats(env).then((count) => console.log(`Cleaned up ${count} ended chats`)),
+    // A failed job is logged and posted to the Discord errors channel
+    const job = (name, promise) =>
+      ctx.waitUntil(
+        promise.catch((err) => {
+          console.error(`${name} failed:`, err);
+          reportError(env, ctx, { where: `cron: ${name}`, err });
+        }),
+      );
+    job("chat clean-up", cleanUpExpiredChats(env).then((count) => console.log(`Cleaned up ${count} ended chats`)));
+    job("upload clean-up", cleanUpUploads(env).then((count) => console.log(`Deleted ${count} unused uploads`)));
+    // Logins unused for longer than a token lasts can't be used any more
+    job(
+      "session clean-up",
+      env.DB.prepare("DELETE FROM sessions WHERE COALESCE(last_seen_at, created_at) < ?")
+        .bind(new Date(Date.now() - (TOKEN_DAYS + 1) * 24 * 3600 * 1000).toISOString())
+        .run(),
     );
   },
 };

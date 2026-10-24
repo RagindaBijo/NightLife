@@ -1,4 +1,4 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -113,11 +113,11 @@ export default function VenueReviews({ venueId, canWrite }) {
                   {!!review.rating && (
                     <View style={styles.stars}>
                       {[1, 2, 3, 4, 5].map((star) => (
-                        <MaterialIcons
+                        <MaterialCommunityIcons
                           key={star}
-                          name={review.rating >= star ? "star" : "star-border"}
-                          size={13}
-                          color={review.rating >= star ? COLORS.gold : COLORS.textSecondary}
+                          name="fire"
+                          size={14}
+                          color={review.rating >= star ? COLORS.accentPink : COLORS.placeholder}
                         />
                       ))}
                     </View>
@@ -158,7 +158,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 8,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 10,
     borderWidth: 1.5,
     borderColor: COLORS.accent,
     borderStyle: "dashed",
@@ -178,11 +178,11 @@ const useStyles = makeStyles((COLORS) => ({
   plusBadgeText: {
     color: COLORS.onAccent,
     fontSize: 11,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   card: {
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -249,7 +249,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 12,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: COLORS.surfacePressed,
   },
   retryText: {

@@ -1,5 +1,5 @@
 // Follow requests (accept / decline / take back, follow back, venues) and notifications
-module.exports = async ({ call, check, sleep, uploadImage, registerUser, registerVenue }) => {
+module.exports = async ({ call, check, sql, sleep, uploadImage, registerUser, registerVenue }) => {
   const X = await registerUser("fx");
   const Y = await registerUser("fy");
   const Z = await registerUser("fz");
@@ -56,10 +56,32 @@ module.exports = async ({ call, check, sleep, uploadImage, registerUser, registe
   await call(`/api/posts/${post}/like`, { method: "PUT", token: X.token });
   // Seeing who liked is a Plus feature (the Free version is tested in plans.test.cjs)
   await call("/api/me/plan/mock-purchase", { method: "POST", token: Y.token, body: { product: "plus_monthly" } });
+  // A like only notifies once it's 10 minutes old
+  check("a fresh like doesn't notify yet", (await notifications(Y)).items.some((n) => n.type === "like"), false);
+  sql(`UPDATE post_likes SET create_date = datetime('now', '-11 minutes') WHERE post_id = ${post}`);
+  await sleep(1000);
   const likes = (await notifications(Y)).items.filter((n) => n.type === "like");
   check("like notification with the post", [likes.length, likes[0].user.id, likes[0].post_id, typeof likes[0].post_image], [1, X.userId, post, "string"]);
   await call(`/api/posts/${post}/like`, { method: "DELETE", token: X.token });
   check("unlike removes it", (await notifications(Y)).items.some((n) => n.type === "like"), false);
+  // Like and unlike within 10 minutes: the owner is never told
+  await call(`/api/posts/${post}/like`, { method: "PUT", token: X.token });
+  await call(`/api/posts/${post}/like`, { method: "DELETE", token: X.token });
+  sql(`UPDATE post_likes SET create_date = datetime('now', '-11 minutes') WHERE post_id = ${post}`);
+  await sleep(1000);
+  check("quick like + unlike: never a notification", (await notifications(Y)).items.some((n) => n.type === "like"), false);
+  // Liking again starts the 10 minutes over
+  await call(`/api/posts/${post}/like`, { method: "PUT", token: X.token });
+  check("liking again starts the 10 minutes over", (await notifications(Y)).items.some((n) => n.type === "like"), false);
+  await call(`/api/posts/${post}/like`, { method: "DELETE", token: X.token });
+
+  // ── Speed limit: 30 like / unlike actions a minute per person ──
+  const spammer = await registerUser("fsp", { complete: false });
+  const statuses = [];
+  for (let i = 0; i < 32; i++) {
+    statuses.push((await call(`/api/posts/${post}/like`, { method: i % 2 ? "DELETE" : "PUT", token: spammer.token })).status);
+  }
+  check("31st like / unlike in a minute → too many", [statuses.slice(0, 30).every((st) => st === 200), statuses[30]], [true, 429]);
 
   // ── New posts by people you follow ──
   const posted = (await notifications(X)).items.filter((n) => n.type === "post");
@@ -72,9 +94,15 @@ module.exports = async ({ call, check, sleep, uploadImage, registerUser, registe
   // ── Seen ──
   await call("/api/notifications/seen", { method: "PUT", token: Y.token });
   check("all read after opening", await unread(Y), 0);
-  await sleep(1100); // timestamps are to the second
+  // A like counts once it's 10 minutes old: "read" 20 minutes ago, then the like
+  // turns 11 minutes old, so exactly one more is unread
   await call(`/api/posts/${post}/like`, { method: "PUT", token: Z.token });
-  check("a new one is unread again", await unread(Y), 1);
+  sql(`UPDATE login_data SET notifications_seen_at = datetime('now', '-20 minutes') WHERE id = ${Y.userId}`);
+  await sleep(1000);
+  const before = await unread(Y);
+  sql(`UPDATE post_likes SET create_date = datetime('now', '-11 minutes') WHERE post_id = ${post} AND user_id = ${Z.userId}`);
+  await sleep(1000);
+  check("a new one is unread again", (await unread(Y)) - before, 1);
 
   // ── Blocking hides them ──
   await call(`/api/users/${Z.userId}/block`, { method: "PUT", token: Y.token });

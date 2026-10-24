@@ -6,6 +6,8 @@ import { api, getSession, saveSession } from "../lib/api";
 export default function Index() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // An unconfirmed account opens on the confirm-email screen
+  const [needsEmail, setNeedsEmail] = useState(false);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -20,6 +22,7 @@ export default function Index() {
         const data = await api(`/api/login/${session.userId}`);
         if (data.user_type) {
           await saveSession({ ...session, userType: data.user_type });
+          setNeedsEmail(data.email_verified === false);
           setIsAuthenticated(true);
         } else {
           setIsAuthenticated(false);
@@ -49,7 +52,7 @@ export default function Index() {
   }
 
   return isAuthenticated ? (
-    <Redirect href="/protected" />
+    <Redirect href={needsEmail ? "/verify-email" : "/protected"} />
   ) : (
     <Redirect href="/login" />
   );

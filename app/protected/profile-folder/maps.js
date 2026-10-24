@@ -392,7 +392,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 8,
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingHorizontal: 12,
     ...shadow,
   },
@@ -404,7 +404,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   results: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
     ...shadow,
   },
@@ -441,7 +441,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 20,
+    borderRadius: 12,
     padding: 16,
     gap: 10,
     ...shadow,
@@ -494,7 +494,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 6,
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 14,
   },
   confirmDisabled: {

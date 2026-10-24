@@ -170,6 +170,9 @@ export function deleteSocialDataStatements(db, userId) {
     db.prepare("DELETE FROM swipes WHERE swiper_id = ? OR target_id = ?").bind(userId, userId),
     db.prepare("DELETE FROM chat_requests WHERE from_id = ? OR to_id = ?").bind(userId, userId),
     db.prepare("DELETE FROM push_tokens WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM uploads WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM email_codes WHERE user_id = ?").bind(userId),
   ];
 }
 
@@ -758,7 +761,7 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
     route("GET", /^\/api\/chats\/([^/]+)\/ws$/) ||
     route("PUT", /^\/api\/chats\/([^/]+)\/keep$/) ||
     route("DELETE", /^\/api\/chats\/([^/]+)\/keep$/);
-  if (!chatRoute) return handlePushToken({ request, env, user, route });
+  if (!chatRoute) return handlePushToken({ request, env, user, route, rateLimit });
 
   const me = await requireAdultUser(db, user);
   const chatId = parseId(chatRoute[1]);
@@ -893,20 +896,35 @@ export async function handleSocial({ request, env, ctx, user, method, route, sea
 }
 
 /** PUT / DELETE /api/push-token  { token, platform, language } */
-async function handlePushToken({ request, env, user, route }) {
+async function handlePushToken({ request, env, user, route, rateLimit }) {
   if (route("PUT", /^\/api\/push-token$/)) {
     requireUser(user);
     const { token, platform, language } = await readJson(request);
     if (typeof token !== "string" || !/^Expo(nent)?PushToken\[.+\]$/.test(token)) {
       return json({ error: "Invalid push token" }, 400);
     }
-    await env.DB.prepare(
-      `INSERT INTO push_tokens (token, user_id, platform, language, update_date) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform,
-         language = excluded.language, update_date = excluded.update_date`,
-    )
-      .bind(token, user.userId, String(platform ?? "").slice(0, 10), String(language ?? "en").slice(0, 5), nowIso())
-      .run();
+    await rateLimit(env.WRITE_LIMITER, `write:${user.userId}`);
+    // A phone has one token. It's tied to this login (logging out removes it);
+    // it only moves to another account when that account logs in on the phone
+    // with a fresh session, and each account keeps at most 5 phones.
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO push_tokens (token, user_id, platform, language, update_date, session_id) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform,
+           language = excluded.language, update_date = excluded.update_date, session_id = excluded.session_id`,
+      ).bind(
+        token,
+        user.userId,
+        String(platform ?? "").slice(0, 10),
+        String(language ?? "en").slice(0, 5),
+        nowIso(),
+        user.sid ?? null,
+      ),
+      env.DB.prepare(
+        `DELETE FROM push_tokens WHERE user_id = ? AND token NOT IN
+           (SELECT token FROM push_tokens WHERE user_id = ? ORDER BY update_date DESC LIMIT 5)`,
+      ).bind(user.userId, user.userId),
+    ]);
     return json({ success: true });
   }
   if (route("DELETE", /^\/api\/push-token$/)) {

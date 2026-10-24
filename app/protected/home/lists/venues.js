@@ -1,10 +1,8 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -19,12 +17,13 @@ import { favorites } from "../../../../lib/toggles";
 import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import SkeletonList from "../../../../components/SkeletonList";
 
 // Venues are filtered by their type and their rating (not by music)
 const NO_FILTERS = { venueTypes: [], minRating: 0 };
 
 const VenueCard = memo(function VenueCard({ venue, showFavorite, onPress }) {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   return (
@@ -45,14 +44,14 @@ const VenueCard = memo(function VenueCard({ venue, showFavorite, onPress }) {
         )}
         {/* Boosted today by a Venue Pro (listed first) */}
         {venue.boosted && (
-          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.trendingBadge}>
+          <View style={[styles.trendingBadge, { backgroundColor: COLORS.accent }]}>
             <MaterialCommunityIcons name="trending-up" size={14} color={COLORS.onAccent} />
             <Text style={styles.trendingText}>{t("venuePro.trending")}</Text>
-          </LinearGradient>
+          </View>
         )}
         {venue.ratingCount > 0 && (
           <View style={styles.ratingBadge}>
-            <MaterialIcons name="star" size={14} color={COLORS.gold} />
+            <MaterialCommunityIcons name="fire" size={15} color={COLORS.accentPink} />
             <Text style={styles.ratingText}>{venue.ratingAvg}</Text>
             <Text style={styles.ratingCount}>({venue.ratingCount})</Text>
           </View>
@@ -187,7 +186,7 @@ export default function Venues() {
     if (!venues) {
       return (
         <View style={styles.message}>
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <SkeletonList kind="card" />
         </View>
       );
     }
@@ -286,7 +285,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 8,
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     paddingHorizontal: 12,
   },
   searchInput: {
@@ -313,7 +312,7 @@ const useStyles = makeStyles((COLORS) => ({
   imageWrapper: {
     width: "100%",
     aspectRatio: 3 / 2,
-    borderRadius: 20,
+    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: COLORS.surfacePressed,
   },
@@ -334,12 +333,12 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 4,
     paddingVertical: 4,
     paddingHorizontal: 9,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   trendingText: {
     color: COLORS.onAccent,
     fontSize: 12,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   ratingBadge: {
     position: "absolute",
@@ -350,7 +349,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 3,
     paddingVertical: 4,
     paddingHorizontal: 9,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: "#FFFFFF",
   },
   ratingText: {

@@ -91,7 +91,7 @@ const useStyles = makeStyles(() => ({
     right: 12,
     paddingVertical: 3,
     paddingHorizontal: 9,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: "rgba(0, 0, 0, 0.55)",
   },
   counterText: {

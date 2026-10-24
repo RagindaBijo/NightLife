@@ -1,5 +1,4 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import {
   Text,
   View,
 } from "react-native";
+import PasswordConfirmSheet from "../../../components/PasswordConfirmSheet";
 import { api, clearSession, getSession } from "../../../lib/api";
 import { unregisterPush } from "../../../lib/push";
 import { APP_INFO } from "../../../lib/appInfo";
@@ -227,7 +227,7 @@ function HelpSheet({ visible, onClose, onFeedback }) {
 // ── Screen ───────────────────────────────────────
 
 export default function Settings() {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t, language } = useI18n();
   const styles = useStyles();
   const navigation = useNavigation();
@@ -285,6 +285,9 @@ export default function Settings() {
           try {
             // Stop push to this phone before the session is gone
             await unregisterPush();
+            // End this login on the server too, so a copied token stops working.
+            // Offline: still log out here (the token then just runs out).
+            await api("/api/logout", { method: "POST" }).catch(() => {});
             await clearSession();
             router.replace("/login");
           } catch (err) {
@@ -295,42 +298,44 @@ export default function Settings() {
       },
     ]);
 
+  // Deleting can't be undone: first "are you sure?", then the password
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const deleteAccount = () =>
     Alert.alert(
       t("settings.deleteTitle"),
       isVenue ? t("settings.deleteVenueMessage") : t("settings.deleteUserMessage"),
       [
         { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("settings.deleteAccount"),
-          style: "destructive",
-          onPress: async () => {
-            setDeleting(true);
-            try {
-              const session = await getSession();
-              if (!session) {
-                router.replace("/login");
-                return;
-              }
-              await api(`/api/user/${session.userId}`, { method: "DELETE" });
-              await clearSession();
-              router.replace("/login");
-              Alert.alert(t("settings.accountDeleted"), t("settings.accountDeletedMessage"));
-            } catch (err) {
-              console.error("Delete account failed:", err.message);
-              Alert.alert(
-                t("settings.deleteError"),
-                err.status === 0
-                  ? `${t("common.networkIssue")} ${t("common.pleaseTryAgain")}`
-                  : err.message || t("common.pleaseTryAgain"),
-              );
-            } finally {
-              setDeleting(false);
-            }
-          },
-        },
+        { text: t("settings.deleteAccount"), style: "destructive", onPress: () => setConfirmingDelete(true) },
       ],
     );
+
+  /** Returns an error text for the password sheet, or nothing once deleted. */
+  const confirmDelete = async (password) => {
+    setDeleting(true);
+    try {
+      const session = await getSession();
+      if (!session) {
+        setConfirmingDelete(false);
+        router.replace("/login");
+        return null;
+      }
+      await api(`/api/user/${session.userId}`, { method: "DELETE", body: { password } });
+      setConfirmingDelete(false);
+      await clearSession();
+      router.replace("/login");
+      Alert.alert(t("settings.accountDeleted"), t("settings.accountDeletedMessage"));
+      return null;
+    } catch (err) {
+      console.error("Delete account failed:", err.message);
+      if (err.code === "wrong_password") return t("settings.wrongPassword");
+      return err.status === 0
+        ? `${t("common.networkIssue")} ${t("common.pleaseTryAgain")}`
+        : err.message || t("common.pleaseTryAgain");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -349,15 +354,10 @@ export default function Settings() {
         </View>
 
         {/* Account card */}
-        <LinearGradient
-          colors={["rgba(255, 61, 129, 0.22)", "rgba(255, 138, 61, 0.12)"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.accountCard}
-        >
-          <LinearGradient colors={GRADIENTS.brand} style={styles.accountAvatar}>
+        <View style={[styles.accountCard, { backgroundColor: COLORS.surface }]}>
+          <View style={[styles.accountAvatar, { backgroundColor: COLORS.accent }]}>
             <MaterialIcons name={isVenue ? "storefront" : "person"} size={28} color={COLORS.onImage} />
-          </LinearGradient>
+          </View>
           <View style={styles.accountText}>
             <Text style={styles.accountEmail} numberOfLines={1}>
               {email ?? " "}
@@ -368,7 +368,7 @@ export default function Settings() {
               </Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
         {/* NightLife Plus (people) / Venue Pro (venues): status and a way into the paywall */}
         <Pressable
@@ -376,9 +376,9 @@ export default function Settings() {
           style={({ pressed }) => [styles.plusCard, pressed && styles.pressed]}
           accessibilityRole="button"
         >
-          <LinearGradient colors={GRADIENTS.brand} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.plusIcon}>
+          <View style={[styles.plusIcon, { backgroundColor: COLORS.accent }]}>
             <MaterialCommunityIcons name={isVenue ? "rocket-launch" : "crown"} size={22} color={COLORS.onAccent} />
-          </LinearGradient>
+          </View>
           <View style={styles.accountText}>
             <Text style={styles.plusTitle}>
               {isVenue ? t("venuePro.title") : t("paywall.title", { name: APP_INFO.name })}
@@ -527,6 +527,14 @@ export default function Settings() {
         onClose={() => setHelpOpen(false)}
         onFeedback={() => router.push("/protected/settings-folder/feedback")}
       />
+      <PasswordConfirmSheet
+        visible={confirmingDelete}
+        title={t("settings.deleteConfirmTitle")}
+        message={t("settings.deleteConfirmText")}
+        confirmLabel={t("settings.deleteAccount")}
+        onConfirm={confirmDelete}
+        onClose={() => setConfirmingDelete(false)}
+      />
     </View>
   );
 }
@@ -568,7 +576,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    borderRadius: 20,
+    borderRadius: 12,
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -590,7 +598,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 14,
     marginTop: 12,
     padding: 14,
-    borderRadius: 20,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: COLORS.accent,
     backgroundColor: COLORS.surface,
@@ -598,7 +606,7 @@ const useStyles = makeStyles((COLORS) => ({
   plusIcon: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -651,7 +659,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 6,
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderColor: "transparent",
     paddingVertical: 14,
@@ -694,7 +702,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   sectionCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
   },
   row: {
@@ -748,7 +756,7 @@ const useStyles = makeStyles((COLORS) => ({
   // Danger zone
   dangerCard: {
     backgroundColor: "rgba(248, 113, 113, 0.06)",
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: "rgba(248, 113, 113, 0.25)",
     padding: 16,
@@ -770,7 +778,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 6,
     marginTop: 8,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "rgba(248, 113, 113, 0.5)",
     paddingVertical: 12,
@@ -835,7 +843,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   faqCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
   },
   faqItem: {
@@ -869,7 +877,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderRadius: 14,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,

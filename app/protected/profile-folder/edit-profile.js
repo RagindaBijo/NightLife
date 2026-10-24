@@ -2,7 +2,6 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { File } from "expo-file-system";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import {
@@ -356,12 +355,7 @@ export default function EditProfile() {
           accessibilityRole="button"
           accessibilityLabel={t("editProfile.changePhoto")}
         >
-          <LinearGradient
-            colors={[COLORS.accent, COLORS.accentPink]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatarRing}
-          >
+          <View style={[styles.avatarRing, { backgroundColor: COLORS.accent }]}>
             <View style={styles.avatarInner}>
               {form.profile_photo ? (
                 <Image
@@ -379,7 +373,7 @@ export default function EditProfile() {
                 </View>
               )}
             </View>
-          </LinearGradient>
+          </View>
           <View style={styles.cameraBadge}>
             <MaterialIcons name="photo-camera" size={16} color={COLORS.onAccent} />
           </View>
@@ -584,7 +578,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   field: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: "transparent",
     paddingHorizontal: 14,
@@ -677,7 +671,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     paddingVertical: 14,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   sheetOptionPressed: {
     backgroundColor: COLORS.surfacePressed,

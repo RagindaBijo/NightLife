@@ -139,7 +139,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 12,
     padding: 12,
-    borderRadius: 16,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
   },
   avatar: {
@@ -178,10 +178,7 @@ const useStyles = makeStyles((COLORS) => ({
     fontWeight: "700",
   },
   emptyIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: COLORS.accentSoft,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },
@@ -201,7 +198,7 @@ const useStyles = makeStyles((COLORS) => ({
   retry: {
     marginTop: 14,
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 20,
   },

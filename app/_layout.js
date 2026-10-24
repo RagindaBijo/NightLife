@@ -35,6 +35,8 @@ function ThemedStack() {
         <Stack.Screen name="user-account-add" options={{ headerShown: false }} />
         <Stack.Screen name="venue-account-add" options={{ headerShown: false }} />
         <Stack.Screen name="account-type" options={{ headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
+        <Stack.Screen name="verify-email" options={{ headerShown: false }} />
         <Stack.Screen name="protected" options={{ headerShown: false }} />
         {/* Readable before signing up (linked from the Terms checkbox) */}
         <Stack.Screen name="terms" options={{ title: t('settings.termsOfUse') }} />
@@ -42,8 +44,6 @@ function ThemedStack() {
         <Stack.Screen name="user/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="user/posts" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
-        {/* NightLife Plus: slides up over the current screen */}
-        <Stack.Screen name="paywall" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       </Stack>
     </ThemeProvider>
   );

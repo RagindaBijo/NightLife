@@ -1,6 +1,5 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -43,7 +42,7 @@ export default function Discover() {
  * Two people who both pick "Let's go out" get a chat (the match logic is on the server).
  */
 function Deck() {
-  const { colors: COLORS, gradients: GRADIENTS } = useTheme();
+  const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
   const router = useRouter();
@@ -297,15 +296,10 @@ function Deck() {
             style={({ pressed }) => [styles.goWrap, pressed && styles.pressed]}
             accessibilityRole="button"
           >
-            <LinearGradient
-              colors={GRADIENTS.brand}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.goButton}
-            >
+            <View style={[styles.goButton, { backgroundColor: COLORS.accent }]}>
               <MaterialCommunityIcons name="hand-wave" size={18} color={COLORS.onImage} />
               <Text style={styles.goText}>{t("discover.connect")}</Text>
-            </LinearGradient>
+            </View>
           </Pressable>
         </View>
       )}
@@ -393,7 +387,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    borderRadius: 22,
+    borderRadius: 10,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -446,7 +440,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderRadius: 22,
+    borderRadius: 10,
   },
   goText: {
     color: COLORS.onImage,
@@ -463,12 +457,9 @@ const useStyles = makeStyles((COLORS) => ({
     padding: 24,
   },
   emptyIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   emptyTitle: {
     color: COLORS.text,
@@ -491,7 +482,7 @@ const useStyles = makeStyles((COLORS) => ({
     marginTop: 18,
     paddingVertical: 10,
     paddingHorizontal: 18,
-    borderRadius: 14,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
   },
   refreshText: {
@@ -509,7 +500,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignSelf: "stretch",
     alignItems: "center",
     padding: 24,
-    borderRadius: 28,
+    borderRadius: 12,
     backgroundColor: COLORS.backgroundElevated,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -517,7 +508,7 @@ const useStyles = makeStyles((COLORS) => ({
   matchTitle: {
     color: COLORS.accentPink,
     fontSize: 28,
-    fontWeight: "900",
+    fontWeight: "700",
     marginTop: 6,
   },
   matchPhoto: {
@@ -544,7 +535,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignSelf: "stretch",
     height: 50,
     marginTop: 20,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,

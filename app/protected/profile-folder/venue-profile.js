@@ -28,7 +28,7 @@ import ImageGallery from "../../../components/ImageGallery";
 import SegmentedTabs from "../../../components/SegmentedTabs";
 import SwipeableTabContent from "../../../components/SwipeableTabContent";
 import { API_URL, api, getSession } from "../../../lib/api";
-import { eventStart, formatEventTime } from "../../../lib/format";
+import { eventStart, formatEventTime, shortAddress } from "../../../lib/format";
 import { upcomingCutoffMs } from "../../../lib/eventTimes";
 import { useI18n } from "../../../lib/i18n";
 import { refreshPlan, usePlan } from "../../../lib/plan";
@@ -819,7 +819,7 @@ export default function VenueProfile() {
         action={<SmallButton label={t("venueProfile.setOnMap")} icon="map" onPress={openMapPicker} />}
       >
         {venue.address ? (
-          <Text style={styles.cardText}>{venue.address}</Text>
+          <Text style={styles.cardText}>{shortAddress(venue.address)}</Text>
         ) : (
           <Text style={styles.cardPlaceholder}>
             {t("venueProfile.noLocation")}
@@ -852,16 +852,6 @@ export default function VenueProfile() {
         onStartEdit={scrollToCard}
       />
 
-      <EditableCard
-        icon="campaign"
-        title={t("venueProfile.tonightStatus")}
-        value={venue.status}
-        placeholder={t("venueProfile.statusPlaceholder")}
-        maxLength={300}
-        multiline
-        onSave={(status) => updateVenue({ status })}
-        onStartEdit={scrollToCard}
-      />
     </View>
   );
 
@@ -1207,6 +1197,19 @@ export default function VenueProfile() {
           {/* Venue Pro: plan and boosts */}
           <VenueProCard plan={plan} onBoost={boost} boosting={boosting} />
 
+          {/* Today's status: changes often, so it sits above the tabs */}
+          <View style={styles.statusCard}>
+            <EditableCard
+              icon="campaign"
+              title={t("venueProfile.tonightStatus")}
+              value={venue.status}
+              placeholder={t("venueProfile.statusPlaceholder")}
+              maxLength={300}
+              multiline
+              onSave={(status) => updateVenue({ status })}
+              onStartEdit={scrollToCard}
+            />
+          </View>
 
           <SegmentedTabs
             tabs={SECTIONS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
@@ -1321,7 +1324,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 6,
     backgroundColor: "rgba(0, 0, 0, 0.6)",
-    borderRadius: 12,
+    borderRadius: 8,
     paddingVertical: 4,
     paddingHorizontal: 10,
   },
@@ -1357,9 +1360,12 @@ const useStyles = makeStyles((COLORS) => ({
   },
 
   // Cards
+  statusCard: {
+    marginTop: 16,
+  },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 14,
     gap: 10,
   },
@@ -1416,7 +1422,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "rgba(255, 61, 129, 0.45)",
     paddingVertical: 6,
@@ -1439,7 +1445,7 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.background,
     color: COLORS.text,
     fontSize: 15,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: COLORS.accent,
     paddingHorizontal: 12,
@@ -1468,7 +1474,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: "rgba(255, 61, 129, 0.45)",
     paddingVertical: 7,
@@ -1526,7 +1532,7 @@ const useStyles = makeStyles((COLORS) => ({
     flex: 1,
     alignItems: "center",
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: COLORS.surfacePressed,
   },
   statValue: {
@@ -1561,7 +1567,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
     gap: 6,
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 13,
   },
   primaryButtonText: {
@@ -1573,7 +1579,7 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 10,
   },
   eventRowPressed: {
@@ -1582,7 +1588,7 @@ const useStyles = makeStyles((COLORS) => ({
   eventImage: {
     width: 72,
     height: 72,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   placeholderBox: {
     backgroundColor: COLORS.surfacePressed,
@@ -1632,7 +1638,7 @@ const useStyles = makeStyles((COLORS) => ({
   photoTile: {
     width: PHOTO_SIZE,
     height: PHOTO_SIZE,
-    borderRadius: 12,
+    borderRadius: 8,
     overflow: "hidden",
     backgroundColor: COLORS.surface,
   },
@@ -1819,7 +1825,7 @@ const useStyles = makeStyles((COLORS) => ({
   sheetSave: {
     marginTop: 16,
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
   },

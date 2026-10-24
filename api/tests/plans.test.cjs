@@ -20,6 +20,8 @@ module.exports = async ({ call, check, sql, uploadImage, registerUser, registerV
   // ── Features moved to Plus, as a Free user ──
   const post = (await call("/api/posts", { method: "POST", token: A.token, body: { user_id: A.userId, photo_id: await uploadImage(A.token) } })).data.id;
   await call(`/api/posts/${post}/like`, { method: "PUT", token: B.token });
+  // Like notifications wait 10 minutes; make this one old enough
+  sql(`UPDATE post_likes SET create_date = datetime('now', '-11 minutes') WHERE post_id = ${post}`);
   const freeLike = (await likes(A))[0];
   check("Free: like without the person", [freeLike.user, freeLike.locked, freeLike.post_id], [null, true, post]);
   check("Free: the like still counts as unread", (await call("/api/notifications/unread", { token: A.token })).data.count, 1);

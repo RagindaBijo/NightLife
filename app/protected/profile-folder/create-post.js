@@ -397,7 +397,7 @@ const useStyles = makeStyles((COLORS) => ({
   photoBox: {
     width: "100%",
     aspectRatio: 4 / 5,
-    borderRadius: 18,
+    borderRadius: 8,
     overflow: "hidden",
     backgroundColor: COLORS.surface,
     marginBottom: 16,
@@ -417,10 +417,7 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "center",
   },
   photoIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "rgba(255, 61, 129, 0.12)",
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },
@@ -445,7 +442,7 @@ const useStyles = makeStyles((COLORS) => ({
   thumb: {
     width: 64,
     height: 64,
-    borderRadius: 12,
+    borderRadius: 8,
     overflow: "hidden",
     backgroundColor: COLORS.surface,
   },
@@ -477,7 +474,7 @@ const useStyles = makeStyles((COLORS) => ({
   // Fields
   field: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: "transparent",
     paddingHorizontal: 14,
@@ -516,7 +513,7 @@ const useStyles = makeStyles((COLORS) => ({
   // Suggestions
   suggestions: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     overflow: "hidden",
     marginTop: -4,
   },
@@ -568,7 +565,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   shareButton: {
     backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
   },

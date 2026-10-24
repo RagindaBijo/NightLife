@@ -11,6 +11,9 @@ export function json(data, status = 200) {
     headers: {
       "Content-Type": "application/json",
       "Access-Control-Allow-Origin": "*",
+      // Answers are only ever JSON, and are personal: never cache them
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
     },
   });
 }
@@ -266,6 +269,9 @@ export const followStatus = (isFollowing, isRequested) =>
 // Notifications are read straight from the follow / like tables (nothing extra
 // is stored, so an unlike or unfollow simply makes its notification disappear).
 // Prepend to a query that reads FROM n; bind with notificationBinds(userId).
+// How old a like must be before its owner is notified
+export const LIKE_NOTIFY_MINUTES = 10;
+
 export const NOTIFICATIONS_SQL = `
   WITH n AS (
     SELECT 'follow_request' AS type, r.requester_id AS user_id, NULL AS post_id, NULL AS post_image, r.create_date AS date
@@ -277,9 +283,11 @@ export const NOTIFICATIONS_SQL = `
     SELECT 'follow_accepted', f.following_id, NULL, NULL, f.create_date
     FROM follows f WHERE f.follower_id = ? AND f.via_request = 1
     UNION ALL
+    -- A like only becomes a notification once it's 10 minutes old: unliking
+    -- before that means the owner is never told (no like / unlike spam)
     SELECT 'like', l.user_id, p.id, p.photo_id, l.create_date
     FROM post_likes l JOIN posts p ON p.id = l.post_id
-    WHERE p.user_id = ? AND l.user_id <> ?
+    WHERE p.user_id = ? AND l.user_id <> ? AND l.create_date <= datetime('now', '-${LIKE_NOTIFY_MINUTES} minutes')
     UNION ALL
     -- New posts by people you follow (only ones made after you followed them)
     SELECT 'post', p.user_id, p.id, p.photo_id, p.create_date

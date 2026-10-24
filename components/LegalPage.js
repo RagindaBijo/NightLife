@@ -82,7 +82,7 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     gap: 5,
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingVertical: 5,
     paddingHorizontal: 10,
   },
@@ -99,7 +99,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   section: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
     gap: 8,
   },

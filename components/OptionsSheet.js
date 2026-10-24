@@ -86,7 +86,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 14,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   optionPressed: {
     backgroundColor: COLORS.surfacePressed,

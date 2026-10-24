@@ -1,5 +1,4 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -19,6 +18,7 @@ import AuthInput from "./AuthInput";
 import AuthScreen from "./AuthScreen";
 import { AUTH_COLORS as C } from "./authColors";
 import GradientButton from "./GradientButton";
+import HumanCheck from "./HumanCheck";
 import PasswordChecklist from "./PasswordChecklist";
 import TermsCheckbox from "./TermsCheckbox";
 
@@ -33,6 +33,7 @@ const SERVER_ERRORS = {
   missing_fields: { field: "general", key: "auth.allFieldsRequired" },
   invalid_birth_date: { field: "birthDate", key: "auth.birthDateInvalid" },
   too_young: { field: "birthDate", key: "auth.tooYoung" },
+  bot_check_failed: { field: "general", key: "auth.botCheckFailed" },
 };
 
 /**
@@ -41,7 +42,7 @@ const SERVER_ERRORS = {
  */
 export default function RegisterForm({ accountType }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const isVenue = accountType === 2;
   const usernameRef = useRef(null);
   const firstNameRef = useRef(null);
@@ -66,6 +67,9 @@ export default function RegisterForm({ accountType }) {
   const [availability, setAvailability] = useState({ value: null, available: null });
   const [serverErrors, setServerErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  // Cloudflare Turnstile: a token once the "not a robot" check passes
+  const [humanToken, setHumanToken] = useState(null);
+  const [humanCheckKey, setHumanCheckKey] = useState(0); // bump to run the check again
 
   const setField = (name) => (value) => {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -154,6 +158,7 @@ export default function RegisterForm({ accountType }) {
     passwordStrong &&
     confirmMatches &&
     acceptedTerms &&
+    !!humanToken &&
     !loading;
 
   // ── Submit ──
@@ -172,6 +177,8 @@ export default function RegisterForm({ accountType }) {
           password: form.password,
           username,
           accepted_terms: true,
+          turnstile_token: humanToken,
+          language,
           ...(isVenue
             ? { title: form.title.trim() }
             : {
@@ -182,8 +189,14 @@ export default function RegisterForm({ accountType }) {
         },
       });
       await saveSession(data);
-      router.replace("/protected/home");
+      router.replace({
+        pathname: "/verify-email",
+        params: { testCode: data.test_code ?? "" },
+      });
     } catch (err) {
+      // A token works once: any failed sign-up needs a fresh check
+      setHumanToken(null);
+      setHumanCheckKey((key) => key + 1);
       const known = SERVER_ERRORS[err.code];
       setServerErrors(
         known
@@ -200,12 +213,9 @@ export default function RegisterForm({ accountType }) {
   return (
     <AuthScreen showBack>
       <View style={styles.header}>
-        <LinearGradient
-          colors={isVenue ? ["#FF3D81", "#FF8A3D"] : ["#E0246A", "#FF3D81"]}
-          style={styles.headerIcon}
-        >
+        <View style={[styles.headerIcon, { backgroundColor: C.accent }]}>
           <MaterialIcons name={isVenue ? "storefront" : "person"} size={24} color="#FFFFFF" />
-        </LinearGradient>
+        </View>
         <Text style={styles.title}>
           {t(isVenue ? "auth.createVenueAccount" : "auth.createUserAccount")}
         </Text>
@@ -352,6 +362,8 @@ export default function RegisterForm({ accountType }) {
         <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
       </View>
 
+      <HumanCheck key={humanCheckKey} onToken={setHumanToken} />
+
       {!!serverErrors.general && (
         <View style={styles.errorBox}>
           <MaterialIcons name="error-outline" size={18} color={C.danger} />
@@ -378,7 +390,7 @@ const styles = StyleSheet.create({
   headerIcon: {
     width: 52,
     height: 52,
-    borderRadius: 16,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,

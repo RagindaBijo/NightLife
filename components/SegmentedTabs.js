@@ -30,7 +30,7 @@ const useStyles = makeStyles((COLORS) => ({
   container: {
     flexDirection: "row",
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 4,
   },
   tab: {

@@ -75,7 +75,7 @@ export default function VenueStats() {
   const totals = [
     { label: t("venuePro.followers"), value: stats.followers },
     { label: t("venuePro.favorites"), value: stats.favorites },
-    { label: t("venuePro.rating"), value: stats.rating_count ? `${stats.rating_avg} (${stats.rating_count})` : "—" },
+    { label: t("venuePro.rating"), value: stats.rating_count ? `${stats.rating_avg} (${stats.rating_count})` : t("venuePro.noRating") },
     { label: t("venuePro.reviews"), value: stats.reviews },
     { label: t("venuePro.posts30"), value: stats.posts_30d },
     { label: t("venuePro.likes30"), value: stats.post_likes_30d },
@@ -211,13 +211,13 @@ const useStyles = makeStyles((COLORS) => ({
     flexGrow: 1,
     flexBasis: "45%",
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 8,
     backgroundColor: COLORS.surface,
   },
   tileValue: {
     color: COLORS.text,
     fontSize: 26,
-    fontWeight: "900",
+    fontWeight: "700",
     marginTop: 6,
   },
   tileLabel: {
@@ -233,7 +233,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   card: {
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
   },
   cardTitle: {

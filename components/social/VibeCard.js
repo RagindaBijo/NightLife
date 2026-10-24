@@ -108,7 +108,7 @@ export default function VibeCard({ person }) {
 
   // Folded: one plan row and the first few chips per group, all shown whole
   const plans = [
-    event && { key: "event", icon: "event-available", text: t("discover.bothGoing", { title: event.title, when: formatEventTime(event.starts_at) }) },
+    event && { key: "event", icon: "celebration", text: t("discover.bothGoing", { title: event.title, when: formatEventTime(event.starts_at) }) },
     person.shared_venues?.length > 0 && {
       key: "venues",
       icon: "place",
@@ -276,7 +276,7 @@ export default function VibeCard({ person }) {
 const useStyles = makeStyles((COLORS) => ({
   card: {
     flex: 1,
-    borderRadius: 26,
+    borderRadius: 12,
     backgroundColor: "#111014",
     overflow: "hidden",
   },
@@ -316,7 +316,7 @@ const useStyles = makeStyles((COLORS) => ({
   name: {
     color: "#FFFFFF",
     fontSize: 19,
-    fontWeight: "900",
+    fontWeight: "700",
     textShadowColor: "rgba(0,0,0,0.6)",
     textShadowRadius: 6,
   },
@@ -335,7 +335,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 5,
     paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: 15,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: COLORS.accentPink,
     backgroundColor: "rgba(17, 16, 20, 0.7)",
@@ -440,7 +440,7 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 5,
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: "rgba(255,255,255,0.16)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.22)",

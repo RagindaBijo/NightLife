@@ -1,11 +1,12 @@
-import { FontAwesome } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { TouchableOpacity } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { useTheme } from "../lib/theme-context";
 import { interests } from "../lib/toggles";
 
 /**
- * Check that marks / unmarks interest in an event. State is shared across screens.
+ * Party popper that marks / unmarks "I'm going" for an event: grey, or pink
+ * when going. State is shared across screens.
  */
 export default function InterestCheck({ eventId, style, size = 32, activeColor, inactiveColor }) {
   const { colors } = useTheme();
@@ -19,8 +20,8 @@ export default function InterestCheck({ eventId, style, size = 32, activeColor, 
       accessibilityRole="button"
       accessibilityLabel={isInterested ? t("event.removeInterest") : t("event.markInterested")}
     >
-      <FontAwesome
-        name="check-square"
+      <MaterialCommunityIcons
+        name="party-popper"
         size={size}
         color={isInterested ? activeColor ?? colors.accent : inactiveColor ?? colors.placeholder}
       />

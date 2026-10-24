@@ -215,7 +215,7 @@ const useStyles = makeStyles((COLORS) => ({
   retryButton: {
     marginTop: 16,
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 20,
   },

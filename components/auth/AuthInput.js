@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 54,
     paddingHorizontal: 14,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: C.border,
     backgroundColor: C.inputBackground,
