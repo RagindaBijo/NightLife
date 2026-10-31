@@ -83,7 +83,7 @@
 <body>
 <main>
   <h1>NightLife: features and plans</h1>
-  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional). Updated 23 October 2026.</p>
+  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional). Updated 31 October 2026.</p>
   <p class="count" id="count"></p>
   <div class="filters">
     <button data-show="all" aria-pressed="true">All</button>
@@ -254,7 +254,7 @@
     <h2>Needs a development build</h2>
     <p class="note">These only work in your own installed build of the app, not in Expo Go. Do the first item, then the rest.</p>
     <ul>
-      <li class="todo"><span class="mark">✗</span><span><span class="title">Expo account and development build</span><span class="note">A dev build is your own installable version of the app (like Expo Go, but yours), needed for push and payments.
+      <li class="todo"><span class="mark">✗</span><span><span class="title">Expo account and development build</span><span class="note">A dev build is your own installable version of the app (like Expo Go, but yours), needed for push and payments. Already done: <code>expo-dev-client</code> installed, <code>/ios</code> and <code>/android</code> in <code>.gitignore</code>. These steps are for a cloud build, which also needs <code>eas.json</code>; a local build on a Mac (<code>npx expo run:ios --device</code>) doesn't.
         <ol>
           <li>Create a free account at expo.dev.</li>
           <li>Run <code>eas init</code> (adds the project ID to <code>app.json</code>).</li>
