@@ -1,13 +1,19 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { createMaterialTopTabNavigator } from 'expo-router/js-top-tabs';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Followers from './followers';
 import Following from './following';
 import { useI18n } from '../../../../lib/i18n';
+import { useOneLineFit } from '../../../../lib/oneLineFit';
 import { makeStyles, useTheme } from '../../../../lib/theme-context';
 
 const Tab = createMaterialTopTabNavigator();
+
+// Label style, and the padding each tab keeps on both sides (react-native-tab-view)
+const LABEL = { fontSize: 16, fontWeight: '700' };
+const TAB_PADDING = 10;
 
 /**
  * Followers / Following tabs.
@@ -20,9 +26,16 @@ export default function FollowLayout() {
   const styles = useStyles();
   const router = useRouter();
   const { tab, username, userId } = useLocalSearchParams();
+  const { width } = useWindowDimensions();
+  // Labels stay on one line, both at the same size (see lib/oneLineFit.js)
+  const labels = [t('profile.followers'), t('profile.following')];
+  const fit = useOneLineFit(labels, LABEL, LABEL.fontSize);
+  const { setRoom } = fit;
+  useEffect(() => setRoom(Math.floor(width / labels.length) - TAB_PADDING * 2), [setRoom, width, labels.length]);
 
   return (
     <View style={styles.container}>
+      {fit.measurer}
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
@@ -47,11 +60,11 @@ export default function FollowLayout() {
             backgroundColor: COLORS.background,
             borderBottomColor: COLORS.border,
           },
-          tabBarLabelStyle: {
-            fontSize: 16,
-            fontWeight: '700',
-            textTransform: 'none',
-          },
+          tabBarLabel: ({ color, children }) => (
+            <Text style={[LABEL, { color }, fit.fontSize && { fontSize: fit.fontSize }]} numberOfLines={1}>
+              {children}
+            </Text>
+          ),
           tabBarActiveTintColor: COLORS.accent,
           tabBarInactiveTintColor: COLORS.textSecondary,
           tabBarIndicatorStyle: {

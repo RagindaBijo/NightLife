@@ -1,10 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
+  Animated,
   Pressable,
   RefreshControl,
   Text,
@@ -37,6 +37,40 @@ export default function Social() {
   const [reportTarget, setReportTarget] = useState(null);
   const searching = searchQuery.trim().length > 0;
   const notificationCount = useNotificationCount();
+  // Top bar (title, bell, Post, search): slides away while scrolling down and
+  // comes back on any scroll up, like Instagram. Measured once, then the feed
+  // scrolls underneath it.
+  const [barHeight, setBarHeight] = useState(0);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const barOffset = useMemo(() => {
+    const range = Math.max(barHeight, 1);
+    // Pulling down past the top (refresh, bounce) doesn't count as scrolling up
+    const scrolled = scrollY.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 1],
+      extrapolateLeft: "clamp",
+    });
+    const hidden = Animated.diffClamp(scrolled, 0, range).interpolate({
+      inputRange: [0, range],
+      outputRange: [0, -barHeight],
+      extrapolate: "clamp",
+    });
+    // iOS: while pulling to refresh, the bar moves down with the posts, so the
+    // spinner shows above it (Android's spinner is placed below the bar instead)
+    const pulled = scrollY.interpolate({
+      inputRange: [-1, 0],
+      outputRange: [1, 0],
+      extrapolateRight: "clamp",
+    });
+    return Animated.add(hidden, pulled);
+  }, [scrollY, barHeight]);
+
+  // The feed is shown again (after loading or searching): it starts at the top,
+  // so the bar must too
+  const showingFeed = !!posts && !searching;
+  useEffect(() => {
+    if (showingFeed) scrollY.setValue(0);
+  }, [showingFeed, scrollY]);
 
   useEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -140,7 +174,6 @@ export default function Social() {
     <View style={styles.header}>
       <View style={styles.headerText}>
         <Text style={styles.title}>{t("social.title")}</Text>
-        <Text style={styles.subtitle}>{t("social.subtitle")}</Text>
       </View>
       {/* Notifications: follow requests, new followers, likes */}
       <Pressable
@@ -213,45 +246,62 @@ export default function Social() {
 
   return (
     <View style={styles.container}>
-      {header}
-      {searchBar}
-      <FlatList
-        data={posts}
-        keyExtractor={(post) => String(post.id)}
-        renderItem={renderPost}
-        contentContainerStyle={posts.length === 0 ? styles.emptyContainer : styles.list}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        showsVerticalScrollIndicator={false}
-        // 10 posts at a time: the next ones load before you reach the end
-        onEndReached={loadMore}
-        onEndReachedThreshold={1.5}
-        ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={COLORS.accent} style={styles.loadingMore} /> : null
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={withTap(refresh)}
-            tintColor={COLORS.accent}
-            colors={[COLORS.accent]}
-          />
-        }
-        ListEmptyComponent={
-          <View style={styles.centered}>
-            <View style={styles.emptyIcon}>
-              <MaterialIcons name="photo-camera" size={34} color={COLORS.accent} />
+      {barHeight > 0 && (
+        <Animated.FlatList
+          data={posts}
+          keyExtractor={(post) => String(post.id)}
+          renderItem={renderPost}
+          // The posts start below the bar
+          contentContainerStyle={[
+            posts.length === 0 ? styles.emptyContainer : styles.list,
+            { paddingTop: barHeight + styles.list.paddingTop },
+          ]}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+          })}
+          scrollEventThrottle={16}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          showsVerticalScrollIndicator={false}
+          // 10 posts at a time: the next ones load before you reach the end
+          onEndReached={loadMore}
+          onEndReachedThreshold={1.5}
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={COLORS.accent} style={styles.loadingMore} /> : null
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={withTap(refresh)}
+              tintColor={COLORS.accent}
+              colors={[COLORS.accent]}
+              progressViewOffset={barHeight}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.centered}>
+              <View style={styles.emptyIcon}>
+                <MaterialIcons name="photo-camera" size={34} color={COLORS.accent} />
+              </View>
+              <Text style={styles.emptyTitle}>{t("social.noPosts")}</Text>
+              <Text style={styles.message}>{t("social.noPostsHint")}</Text>
+              <Pressable
+                onPress={openCreatePost}
+                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.retryText}>{t("social.createAPost")}</Text>
+              </Pressable>
             </View>
-            <Text style={styles.emptyTitle}>{t("social.noPosts")}</Text>
-            <Text style={styles.message}>{t("social.noPostsHint")}</Text>
-            <Pressable
-              onPress={openCreatePost}
-              style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.retryText}>{t("social.createAPost")}</Text>
-            </Pressable>
-          </View>
-        }
-      />
+          }
+        />
+      )}
+
+      <Animated.View
+        style={[styles.bar, { transform: [{ translateY: barOffset }] }]}
+        onLayout={(event) => setBarHeight(Math.round(event.nativeEvent.layout.height))}
+      >
+        {header}
+        {searchBar}
+      </Animated.View>
 
       <OptionsSheet
         visible={!!optionsPost}
@@ -267,6 +317,14 @@ export default function Social() {
 const useStyles = makeStyles((COLORS) => ({
   container: {
     flex: 1,
+    overflow: "hidden", // the top bar slides out of sight, not over the status bar
+    backgroundColor: COLORS.background,
+  },
+  bar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
     backgroundColor: COLORS.background,
   },
   pressed: {
@@ -287,11 +345,6 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 28,
     fontWeight: "700",
     letterSpacing: 0.2,
-  },
-  subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    marginTop: 2,
   },
   searchBar: {
     flexDirection: "row",

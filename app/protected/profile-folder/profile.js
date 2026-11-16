@@ -26,6 +26,7 @@ import { translate, useI18n } from "../../../lib/i18n";
 import { usePlan } from "../../../lib/plan";
 import { favorites, interests } from "../../../lib/toggles";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { useOneLineFit } from "../../../lib/oneLineFit";
 import SkeletonList from "../../../components/SkeletonList";
 import { withTap } from "../../../lib/haptics";
 
@@ -40,6 +41,8 @@ const TABS = [
   { key: "favorites", labelKey: "profile.favorites", icon: "local-bar", activeIcon: "local-bar" },
   { key: "interested", labelKey: "profile.interested", icon: "celebration", activeIcon: "celebration" },
 ];
+
+const TAB_LABEL_PADDING = 4;
 
 // ── Data loaders for each tab ────────────────────
 
@@ -198,6 +201,12 @@ export default function Profile() {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
+  // Tab labels stay on one line, all at the same size (see lib/oneLineFit.js)
+  const tabFit = useOneLineFit(
+    TABS.map((tab) => t(tab.labelKey)),
+    [styles.tabLabel, styles.tabLabelActive],
+    styles.tabLabel.fontSize,
+  );
   const navigation = useNavigation();
   const router = useRouter();
   const [userId, setUserId] = useState(null);
@@ -597,12 +606,19 @@ export default function Profile() {
           so the row layout lives on an inner view */}
       <View style={styles.tabBarSticky}>
         <View style={styles.tabBar}>
-          {TABS.map((tab) => {
+          {tabFit.measurer}
+          {TABS.map((tab, index) => {
             const isActive = tab.key === activeTab;
             return (
               <Pressable
                 key={tab.key}
                 onPress={() => selectTab(tab.key)}
+                onLayout={
+                  index === 0
+                    ? (event) =>
+                        tabFit.setRoom(Math.floor(event.nativeEvent.layout.width) - TAB_LABEL_PADDING * 2)
+                    : undefined
+                }
                 style={styles.tabButton}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
@@ -613,7 +629,14 @@ export default function Profile() {
                   size={24}
                   color={isActive ? COLORS.text : COLORS.textSecondary}
                 />
-                <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    isActive && styles.tabLabelActive,
+                    tabFit.fontSize && { fontSize: tabFit.fontSize },
+                  ]}
+                  numberOfLines={1}
+                >
                   {t(tab.labelKey)}
                 </Text>
               </Pressable>
@@ -780,6 +803,7 @@ const useStyles = makeStyles((COLORS) => ({
     flex: 1,
     alignItems: "center",
     paddingVertical: 10,
+    paddingHorizontal: TAB_LABEL_PADDING,
   },
   tabLabel: {
     color: COLORS.textSecondary,
