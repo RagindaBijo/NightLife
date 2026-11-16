@@ -85,7 +85,7 @@ export default function Paywall() {
       setPlan(await api("/api/me/plan/mock-cancel", { method: "POST" }));
       await refreshPlan();
     } catch (err) {
-      Alert.alert(t("paywall.failed"), err.message);
+      Alert.alert(t("paywall.turnOffFailed"), err.message);
     }
   };
 
@@ -99,7 +99,7 @@ export default function Paywall() {
         found ? t("paywall.restoredText", { plan: planName }) : t("paywall.nothingText", { plan: planName }),
       );
     } catch (err) {
-      Alert.alert(t("paywall.failed"), err.message);
+      Alert.alert(t("paywall.restoreFailed"), err.message);
     }
   };
 
@@ -485,7 +485,7 @@ const useStyles = makeStyles((COLORS) => ({
   productName: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   productSub: {
     color: COLORS.textSecondary,
@@ -495,7 +495,7 @@ const useStyles = makeStyles((COLORS) => ({
   productPrice: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   saveBadge: {
     position: "absolute",
@@ -523,10 +523,12 @@ const useStyles = makeStyles((COLORS) => ({
     alignSelf: "stretch",
   },
   cta: {
-    height: 54,
+    minHeight: 54,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   ctaText: {
     color: COLORS.onAccent,
@@ -601,7 +603,7 @@ const useStyles = makeStyles((COLORS) => ({
   storeName: {
     color: COLORS.text,
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   testBadge: {
     paddingVertical: 3,
@@ -612,7 +614,7 @@ const useStyles = makeStyles((COLORS) => ({
   testBadgeText: {
     color: COLORS.accent,
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   storeTitle: {
     color: COLORS.text,
@@ -641,12 +643,14 @@ const useStyles = makeStyles((COLORS) => ({
     textAlign: "right",
   },
   payButton: {
-    height: 52,
+    minHeight: 52,
     marginTop: 18,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   payText: {
     color: COLORS.onAccent,

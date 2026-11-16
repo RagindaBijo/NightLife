@@ -3,9 +3,11 @@ import { StyleSheet, Text, View } from "react-native";
 import { useI18n } from "../../lib/i18n";
 import { PASSWORD_MIN_LENGTH, PASSWORD_RULES } from "../../lib/validation";
 import { AUTH_COLORS as C } from "./authColors";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 /** Live list of the password rules: green when met, grey while still missing. */
 export default function PasswordChecklist({ password }) {
+  const styles = useLanguageStyles(baseStyles);
   const { t } = useI18n();
   return (
     <View style={styles.list} accessibilityRole="summary">
@@ -28,7 +30,7 @@ export default function PasswordChecklist({ password }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   list: {
     flexDirection: "row",
     flexWrap: "wrap",

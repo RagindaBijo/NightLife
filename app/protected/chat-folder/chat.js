@@ -18,6 +18,7 @@ import { makeStyles, useTheme } from "../../../lib/theme-context";
 import { refreshUnread, subscribeInbox } from "../../../lib/unread";
 import { usePlan } from "../../../lib/plan";
 import SkeletonList from "../../../components/SkeletonList";
+import { withTap } from "../../../lib/haptics";
 
 const URGENT_MS = 3 * 3600 * 1000; // last 3 hours: the timer turns pink
 
@@ -194,7 +195,7 @@ function ChatList() {
       keyExtractor={(chat) => String(chat.id)}
       contentContainerStyle={nothingYet ? styles.grow : styles.list}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.accent} colors={[COLORS.accent]} />
+        <RefreshControl refreshing={refreshing} onRefresh={withTap(refresh)} tintColor={COLORS.accent} colors={[COLORS.accent]} />
       }
       ListHeaderComponent={listHeader}
       ListEmptyComponent={
@@ -290,7 +291,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   hintRow: {
     flexDirection: "row",
@@ -316,7 +317,7 @@ const useStyles = makeStyles((COLORS) => ({
   sectionTitle: {
     color: COLORS.textSecondary,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.6,
     marginBottom: 10,
@@ -353,12 +354,13 @@ const useStyles = makeStyles((COLORS) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 36,
+    minHeight: 36,
     paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
+    paddingVertical: 6,
   },
   requestsText: {
     color: COLORS.text,
@@ -398,7 +400,7 @@ const useStyles = makeStyles((COLORS) => ({
     fontWeight: "600",
   },
   nameUnread: {
-    fontWeight: "800",
+    fontWeight: "700",
   },
   time: {
     color: COLORS.textSecondary,
@@ -425,7 +427,7 @@ const useStyles = makeStyles((COLORS) => ({
   badgeText: {
     color: COLORS.onAccent,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   timerRow: {
     flexDirection: "row",
@@ -474,7 +476,7 @@ const useStyles = makeStyles((COLORS) => ({
   emptyTitle: {
     color: COLORS.text,
     fontSize: 19,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 14,
   },
   emptyText: {
@@ -493,7 +495,7 @@ const useStyles = makeStyles((COLORS) => ({
   primaryText: {
     color: COLORS.onImage,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   secondaryButton: {
     marginTop: 16,

@@ -10,12 +10,14 @@ import PasswordChecklist from "../components/auth/PasswordChecklist";
 import { api, saveSession } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { EMAIL_RE, isStrongPassword, normalizeEmail } from "../lib/validation";
+import { useLanguageStyles } from "../lib/theme-context";
 
 /**
  * Forgot password: 1) the email gets a 6-digit code, 2) code + new password.
  * Then the user is logged in with the new password (other phones are logged out).
  */
 export default function ForgotPassword() {
+  const styles = useLanguageStyles(baseStyles);
   const router = useRouter();
   const { t, language } = useI18n();
   const passwordRef = useRef(null);
@@ -183,7 +185,7 @@ export default function ForgotPassword() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   header: {
     marginTop: 72,
     marginBottom: 20,

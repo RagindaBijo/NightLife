@@ -93,7 +93,7 @@ export default function ReportSheet({ target, onClose }) {
             {sent ? (
               <View style={styles.done}>
                 <View style={styles.doneIcon}>
-                  <MaterialIcons name="check" size={34} color={COLORS.onAccent} />
+                  <MaterialIcons name="check" size={52} color={COLORS.success} />
                 </View>
                 <Text style={styles.doneTitle}>{t("report.thanks")}</Text>
                 <Text style={styles.doneText}>{t("report.thanksText")}</Text>
@@ -213,7 +213,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 19,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
   },
   subtitle: {
@@ -273,12 +273,14 @@ const useStyles = makeStyles((COLORS) => ({
   },
   primaryButton: {
     alignSelf: "stretch",
-    height: 50,
+    minHeight: 50,
     borderRadius: 10,
     backgroundColor: COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   primaryText: {
     color: COLORS.onAccent,
@@ -302,17 +304,14 @@ const useStyles = makeStyles((COLORS) => ({
     paddingVertical: 12,
   },
   doneIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.success,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },
   doneTitle: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 14,
   },
   doneText: {

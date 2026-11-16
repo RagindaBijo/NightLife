@@ -65,7 +65,7 @@ export default function Feedback() {
     return (
       <View style={styles.centered}>
         <View style={styles.successIcon}>
-          <MaterialIcons name="check" size={40} color={COLORS.onAccent} />
+          <MaterialIcons name="check" size={56} color={COLORS.success} />
         </View>
         <Text style={styles.successTitle}>{t("feedback.thanks")}</Text>
         <Text style={styles.successText}>
@@ -160,7 +160,7 @@ export default function Feedback() {
           ) : (
             <>
               <MaterialIcons name="send" size={18} color={COLORS.onAccent} />
-              <Text style={styles.primaryButtonText}>{t("settings.sendFeedback")}</Text>
+              <Text style={styles.primaryButtonText}>{t("feedback.send")}</Text>
             </>
           )}
         </Pressable>
@@ -184,7 +184,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 24,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   subtitle: {
     color: COLORS.textSecondary,
@@ -287,7 +287,7 @@ const useStyles = makeStyles((COLORS) => ({
   primaryButtonText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   centered: {
     flex: 1,
@@ -297,17 +297,14 @@ const useStyles = makeStyles((COLORS) => ({
     padding: 32,
   },
   successIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.success,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },
   successTitle: {
     color: COLORS.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 20,
     textAlign: "center",
   },

@@ -21,6 +21,7 @@ import GradientButton from "./GradientButton";
 import HumanCheck from "./HumanCheck";
 import PasswordChecklist from "./PasswordChecklist";
 import TermsCheckbox from "./TermsCheckbox";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 // Server error codes → which field shows them and the translated text
 const SERVER_ERRORS = {
@@ -41,6 +42,7 @@ const SERVER_ERRORS = {
  * accountType: 1 = personal (username, first and last name), 2 = venue (venue name, username)
  */
 export default function RegisterForm({ accountType }) {
+  const styles = useLanguageStyles(baseStyles);
   const router = useRouter();
   const { t, language } = useI18n();
   const isVenue = accountType === 2;
@@ -383,7 +385,7 @@ export default function RegisterForm({ accountType }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   header: {
     marginBottom: 8,
   },
@@ -398,7 +400,7 @@ const styles = StyleSheet.create({
   title: {
     color: C.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   subtitle: {
     color: C.textSecondary,

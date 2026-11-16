@@ -230,7 +230,7 @@ const useStyles = makeStyles((COLORS) => ({
   badgeText: {
     color: COLORS.background, // opposite of the badge (COLORS.text) in both themes
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   pressed: {
     opacity: 0.7,
@@ -265,7 +265,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   reset: {
     color: COLORS.accent,
@@ -394,6 +394,6 @@ const useStyles = makeStyles((COLORS) => ({
   applyText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 }));

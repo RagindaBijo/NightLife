@@ -568,7 +568,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 
   // Account card
@@ -613,7 +613,7 @@ const useStyles = makeStyles((COLORS) => ({
   plusTitle: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   plusSub: {
     color: COLORS.textSecondary,
@@ -826,7 +826,7 @@ const useStyles = makeStyles((COLORS) => ({
   sheetTitle: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   sheetContent: {
     paddingHorizontal: 20,

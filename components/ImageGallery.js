@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Dimensions, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../lib/i18n";
+import { useLanguageStyles } from "../lib/theme-context";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -11,6 +12,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
  * Full-screen, swipeable photo viewer.
  */
 export default function ImageGallery({ images, visible, initialIndex = 0, onClose }) {
+  const styles = useLanguageStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const [index, setIndex] = useState(initialIndex);
@@ -73,7 +75,7 @@ export default function ImageGallery({ images, visible, initialIndex = 0, onClos
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#000000",

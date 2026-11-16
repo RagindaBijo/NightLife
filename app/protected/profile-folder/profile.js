@@ -21,11 +21,13 @@ import PlusBadge from "../../../components/PlusBadge";
 import SwipeableTabContent from "../../../components/SwipeableTabContent";
 import TasteStrip from "../../../components/TasteStrip";
 import { api, getSession } from "../../../lib/api";
-import { eventStart, formatEventTime } from "../../../lib/format";
+import { eventStart, formatEventTime, formatOpenHours } from "../../../lib/format";
 import { translate, useI18n } from "../../../lib/i18n";
 import { usePlan } from "../../../lib/plan";
 import { favorites, interests } from "../../../lib/toggles";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
+import SkeletonList from "../../../components/SkeletonList";
+import { withTap } from "../../../lib/haptics";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const GRID_GAP = 2;
@@ -55,7 +57,7 @@ async function loadFavorites() {
       id: String(venue.id),
       title: venue.title || translate("venue.fallbackTitle"),
       subtitle: venue.address || translate("venue.noAddress"),
-      meta: venue.open_hours || translate("venue.defaultHours"),
+      meta: formatOpenHours(venue.open_hours) || translate("venue.defaultHours"),
       image: venue.photo_ids[0] || null,
     }));
 }
@@ -355,7 +357,7 @@ export default function Profile() {
   if (!user) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={COLORS.accent} />
+        <SkeletonList kind="profile" />
       </View>
     );
   }
@@ -498,7 +500,7 @@ export default function Profile() {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={onRefresh}
+          onRefresh={withTap(onRefresh)}
           tintColor={COLORS.accent}
           colors={[COLORS.accent]}
         />

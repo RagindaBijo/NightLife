@@ -706,7 +706,7 @@ async function handleRequest(request, env, ctx) {
           return json({ error: "No files uploaded" }, 400);
         if (files.length > MAX_FILES_PER_UPLOAD) {
           return json(
-            { error: `Too many files (max ${MAX_FILES_PER_UPLOAD})` },
+            { error: `Too many files (max ${MAX_FILES_PER_UPLOAD})`, code: "too_many_files", limit: MAX_FILES_PER_UPLOAD },
             400,
           );
         }
@@ -715,12 +715,12 @@ async function handleRequest(request, env, ctx) {
         for (const file of files) {
           if (typeof file === "string" || !ALLOWED_IMAGE_TYPES[file.type]) {
             return json(
-              { error: "Only JPEG, PNG, WebP or HEIC images are allowed" },
+              { error: "Only JPEG, PNG, WebP or HEIC images are allowed", code: "file_type" },
               400,
             );
           }
           if (file.size > MAX_IMAGE_BYTES) {
-            return json({ error: "Image is too large (max 10 MB)" }, 400);
+            return json({ error: "Image is too large (max 10 MB)", code: "file_too_large" }, 400);
           }
           if (!(await looksLikeImage(file, ALLOWED_IMAGE_TYPES[file.type].contentType))) {
             return json({ error: "This file isn't a real image", code: "invalid_image" }, 400);
@@ -2852,11 +2852,11 @@ async function handleRequest(request, env, ctx) {
           return json({ error: "Invalid category" }, 400);
         }
         if (text.length < 5) {
-          return json({ error: "Please write a little more" }, 400);
+          return json({ error: "Please write a little more", code: "feedback_too_short" }, 400);
         }
         if (text.length > FEEDBACK_MAX_LENGTH) {
           return json(
-            { error: `Feedback is too long (max ${FEEDBACK_MAX_LENGTH} characters)` },
+            { error: `Feedback is too long (max ${FEEDBACK_MAX_LENGTH} characters)`, code: "feedback_too_long", limit: FEEDBACK_MAX_LENGTH },
             400,
           );
         }

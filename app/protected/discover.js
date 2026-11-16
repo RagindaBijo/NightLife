@@ -3,7 +3,6 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   Animated,
   Modal,
@@ -20,6 +19,8 @@ import { api } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { countUse, isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
 import { makeStyles, useTheme } from "../../lib/theme-context";
+import SkeletonList from "../../components/SkeletonList";
+import { success, tap } from "../../lib/haptics";
 
 const LOAD_MORE_AT = 3; // fetch more people when this few are left
 const SWIPE_DISTANCE = 110; // drag this far (px) to decide
@@ -117,6 +118,7 @@ function Deck() {
       return;
     }
     setBusy(true);
+    tap();
     Animated.timing(pan, {
       toValue: { x: (like ? 1 : -1) * width * 1.5, y: 40 },
       duration: 260,
@@ -134,7 +136,10 @@ function Deck() {
 
       api("/api/discover/swipe", { method: "POST", body: { target_id: person.id, like } })
         .then((result) => {
-          if (result.match) setMatch({ chat_id: result.chat_id, user: result.user, person });
+          if (result.match) {
+            success();
+            setMatch({ chat_id: result.chat_id, user: result.user, person });
+          }
         })
         .catch((err) => {
           if (err.code === "daily_limit") {
@@ -198,7 +203,7 @@ function Deck() {
       <>
         {header}
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <SkeletonList kind="discover" />
         </View>
       </>
     );
@@ -214,7 +219,7 @@ function Deck() {
         {!person ? (
           <View style={styles.centered}>
             {loading ? (
-              <ActivityIndicator size="large" color={COLORS.accent} />
+              <SkeletonList kind="discover" />
             ) : (
               <>
                 <View style={styles.emptyIcon}>
@@ -360,7 +365,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   subtitle: {
     color: COLORS.textSecondary,
@@ -382,7 +387,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   skipButton: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -391,6 +396,8 @@ const useStyles = makeStyles((COLORS) => ({
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   skipText: {
     color: COLORS.text,
@@ -435,17 +442,19 @@ const useStyles = makeStyles((COLORS) => ({
     marginBottom: 8,
   },
   goButton: {
-    height: 44,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   goText: {
     color: COLORS.onImage,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   pressed: {
     opacity: 0.7,
@@ -464,7 +473,7 @@ const useStyles = makeStyles((COLORS) => ({
   emptyTitle: {
     color: COLORS.text,
     fontSize: 19,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 16,
   },
@@ -533,12 +542,14 @@ const useStyles = makeStyles((COLORS) => ({
   },
   matchPrimary: {
     alignSelf: "stretch",
-    height: 50,
+    minHeight: 50,
     marginTop: 20,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   matchPrimaryText: {
     color: COLORS.onAccent,

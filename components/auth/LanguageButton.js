@@ -4,12 +4,14 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LANGUAGES, useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 /**
  * Globe button for the auth screens, so people can switch language before
  * they have an account. Uses the same saved setting as Settings → Language.
  */
 export default function LanguageButton({ style }) {
+  const styles = useLanguageStyles(baseStyles);
   const { t, language, preference, setPreference } = useI18n();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -60,7 +62,7 @@ export default function LanguageButton({ style }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   button: {
     flexDirection: "row",
     alignItems: "center",

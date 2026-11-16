@@ -1,4 +1,4 @@
-import { Entypo, FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Redirect, Tabs } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -84,7 +84,7 @@ export default function Layout() {
             options={{
               title: t("tabs.home"),
               tabBarIcon: ({ color, size }) => (
-                <FontAwesome name="home" size={size} color={color} />
+                <MaterialIcons name="home" size={size} color={color} />
               ),
               unmountOnBlur: true,
             }}
@@ -95,7 +95,7 @@ export default function Layout() {
             options={{
               title: t("tabs.map"),
               tabBarIcon: ({ color, size }) => (
-                <FontAwesome name="map" size={size} color={color} />
+                <MaterialIcons name="map" size={size} color={color} />
               ),
             }}
           />
@@ -109,7 +109,7 @@ export default function Layout() {
                 notificationCount > 0 ? (notificationCount > 99 ? "99+" : notificationCount) : undefined,
               tabBarBadgeStyle: { backgroundColor: COLORS.accent, color: COLORS.onAccent, fontSize: 11 },
               tabBarIcon: ({ color, size }) => (
-                <Entypo name="network" size={size} color={color} />
+                <MaterialIcons name="dynamic-feed" size={size} color={color} />
               ),
             }}
           />
@@ -134,7 +134,7 @@ export default function Layout() {
               tabBarBadge: unread > 0 ? (unread > 99 ? "99+" : unread) : undefined,
               tabBarBadgeStyle: { backgroundColor: COLORS.accent, color: COLORS.onAccent, fontSize: 11 },
               tabBarIcon: ({ color, size }) => (
-                <FontAwesome name="wechat" size={size} color={color} />
+                <MaterialIcons name="chat-bubble" size={size} color={color} />
               ),
             }}
           />
@@ -144,7 +144,7 @@ export default function Layout() {
             options={{
               title: t("tabs.profile"),
               tabBarIcon: ({ color, size }) => (
-                <FontAwesome name="user" size={size} color={color} />
+                <MaterialIcons name="person" size={size} color={color} />
               ),
               // Only the profile matching the account type exists (see profile-folder/_layout.js)
               href: isVenue

@@ -503,6 +503,6 @@ const useStyles = makeStyles((COLORS) => ({
   confirmText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 }));

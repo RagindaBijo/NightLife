@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import AuthScreen from "../components/auth/AuthScreen";
 import { AUTH_COLORS as C } from "../components/auth/authColors";
 import { useI18n } from "../lib/i18n";
+import { useLanguageStyles } from "../lib/theme-context";
 
 export const options = {
   headerShown: false,
@@ -27,6 +28,7 @@ const TYPES = [
 ];
 
 export default function AccountType() {
+  const styles = useLanguageStyles(baseStyles);
   const router = useRouter();
   const { t } = useI18n();
 
@@ -74,11 +76,11 @@ export default function AccountType() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   title: {
     color: C.text,
     fontSize: 30,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   subtitle: {
     color: C.textSecondary,
@@ -119,7 +121,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: C.text,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   cardSubtitle: {
     color: C.textSecondary,

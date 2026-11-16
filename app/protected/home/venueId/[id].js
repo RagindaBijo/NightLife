@@ -17,11 +17,12 @@ import ImageGallery from "../../../../components/ImageGallery";
 import SegmentedTabs from "../../../../components/SegmentedTabs";
 import VenueReviews from "../../../../components/VenueReviews";
 import { api, getSession } from "../../../../lib/api";
-import { eventStart, formatEventTime, shortAddress } from "../../../../lib/format";
+import { eventStart, formatEventTime, formatOpenHours, shortAddress } from "../../../../lib/format";
 import { favorites } from "../../../../lib/toggles";
 import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import SkeletonList from "../../../../components/SkeletonList";
 
 const SECTIONS = [
   { key: "status", labelKey: "venue.status" },
@@ -104,7 +105,7 @@ export default function VenueDetail() {
             id: String(data.id ?? id),
             title: data.title || t("venue.fallbackTitle"),
             address: data.address || "",
-            openHours: data.open_hours || t("venue.defaultHours"),
+            openHours: formatOpenHours(data.open_hours) || t("venue.defaultHours"),
             status: data.status || t("venue.noStatus"),
             about: data.about || t("venue.noAbout"),
             // photo_ids is an array of full URLs from the API
@@ -236,7 +237,7 @@ export default function VenueDetail() {
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <SkeletonList kind="page" />
         )}
         {backButton}
       </View>
@@ -576,7 +577,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   ratingSummary: {
     flexDirection: "row",

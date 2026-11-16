@@ -130,7 +130,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   sub: {
     color: COLORS.textSecondary,
@@ -152,13 +152,15 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.accent,
   },
   boostButton: {
-    height: 46,
+    minHeight: 46,
     marginTop: 14,
     borderRadius: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   boostText: {
     color: COLORS.onAccent,
@@ -171,7 +173,7 @@ const useStyles = makeStyles((COLORS) => ({
   boostedText: {
     color: COLORS.accent,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   hint: {
     color: COLORS.textSecondary,

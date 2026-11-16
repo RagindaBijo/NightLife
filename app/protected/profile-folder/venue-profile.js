@@ -28,7 +28,15 @@ import ImageGallery from "../../../components/ImageGallery";
 import SegmentedTabs from "../../../components/SegmentedTabs";
 import SwipeableTabContent from "../../../components/SwipeableTabContent";
 import { API_URL, api, getSession } from "../../../lib/api";
-import { eventStart, formatEventTime, shortAddress } from "../../../lib/format";
+import {
+  HOURS_DAYS,
+  eventStart,
+  formatEventTime,
+  formatOpenHours,
+  hour12Text,
+  hour24,
+  shortAddress,
+} from "../../../lib/format";
 import { upcomingCutoffMs } from "../../../lib/eventTimes";
 import { useI18n } from "../../../lib/i18n";
 import { refreshPlan, usePlan } from "../../../lib/plan";
@@ -36,6 +44,8 @@ import VenueProCard from "../../../components/VenueProCard";
 import { takePickedLocation } from "../../../lib/locationPick";
 import { VENUE_TYPES, venueTypeLabel } from "../../../lib/venueTypes";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
+import SkeletonList from "../../../components/SkeletonList";
+import { withTap } from "../../../lib/haptics";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const PHOTO_GAP = 8;
@@ -53,7 +63,7 @@ const COORDINATES_RE = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
 
 // ── Opening hours helpers ────────────────────────
 
-const dayOrder = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const dayOrder = HOURS_DAYS;
 
 function groupDays(selected) {
   const sorted = [...new Set(selected)].sort(
@@ -77,13 +87,7 @@ function groupDays(selected) {
 }
 
 function parseOpenHours(timeStr) {
-  const defaultValues = {
-    selectedDays: dayOrder,
-    startHour: "10",
-    startPeriod: "AM",
-    endHour: "10",
-    endPeriod: "PM",
-  };
+  const defaultValues = { selectedDays: dayOrder, start: 10, end: 22 };
   if (!timeStr) return defaultValues;
 
   const [daysStr, timePart] = timeStr.split(": ");
@@ -110,14 +114,13 @@ function parseOpenHours(timeStr) {
   }
   if (selectedDays.length === 0) selectedDays = defaultValues.selectedDays;
 
-  const timeParts = timePart ? timePart.split("-") : ["10AM", "10PM"];
-  const startTimeStr = timeParts[0] || "10AM";
-  const endTimeStr = timeParts[1] || "10PM";
-  const startPeriod = startTimeStr.slice(-2);
-  const startHour = startTimeStr.slice(0, -2).padStart(2, "0");
-  const endPeriod = endTimeStr.slice(-2);
-  const endHour = endTimeStr.slice(0, -2).padStart(2, "0");
-  return { selectedDays, startHour, startPeriod, endHour, endPeriod };
+  // Hours as 0–23 (saved as "10AM-10PM")
+  const [startText, endText] = timePart ? timePart.split("-") : [];
+  return {
+    selectedDays,
+    start: hour24(startText) ?? defaultValues.start,
+    end: hour24(endText) ?? defaultValues.end,
+  };
 }
 
 // ── Small UI pieces ──────────────────────────────
@@ -284,11 +287,12 @@ function VenueTypesCard({ selected, onChange }) {
   );
 }
 
-function HourStepper({ label, hour, period, onChange }) {
+/** Hour picker, 0–23 (24-hour clock). */
+function HourStepper({ label, hour, onChange }) {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
-  const step = (delta) => onChange(((hour - 1 + delta + 12) % 12) + 1, period);
+  const step = (delta) => onChange((hour + delta + 24) % 24);
 
   return (
     <View style={styles.stepperRow}>
@@ -297,23 +301,10 @@ function HourStepper({ label, hour, period, onChange }) {
         <Pressable onPress={() => step(-1)} hitSlop={8} style={styles.stepperButton} accessibilityLabel={t("venueProfile.earlier", { label })}>
           <MaterialIcons name="remove" size={20} color={COLORS.text} />
         </Pressable>
-        <Text style={styles.stepperValue}>{hour}</Text>
+        <Text style={styles.stepperValue}>{`${String(hour).padStart(2, "0")}:00`}</Text>
         <Pressable onPress={() => step(1)} hitSlop={8} style={styles.stepperButton} accessibilityLabel={t("venueProfile.later", { label })}>
           <MaterialIcons name="add" size={20} color={COLORS.text} />
         </Pressable>
-      </View>
-      <View style={styles.periodToggle}>
-        {["AM", "PM"].map((value) => (
-          <Pressable
-            key={value}
-            onPress={() => onChange(hour, value)}
-            style={[styles.periodOption, period === value && styles.periodOptionActive]}
-          >
-            <Text style={[styles.periodText, period === value && styles.periodTextActive]}>
-              {value}
-            </Text>
-          </Pressable>
-        ))}
       </View>
     </View>
   );
@@ -326,26 +317,20 @@ function HoursSheet({ value, onClose, onSave }) {
   const styles = useStyles();
   const initial = parseOpenHours(value);
   const [days, setDays] = useState(initial.selectedDays);
-  const [start, setStart] = useState({
-    hour: Number(initial.startHour) || 10,
-    period: initial.startPeriod,
-  });
-  const [end, setEnd] = useState({
-    hour: Number(initial.endHour) || 10,
-    period: initial.endPeriod,
-  });
+  const [start, setStart] = useState(initial.start);
+  const [end, setEnd] = useState(initial.end);
   const [saving, setSaving] = useState(false);
 
   const toggleDay = (day) =>
     setDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
 
-  const preview = days.length
-    ? `${groupDays(days)}: ${start.hour}${start.period}-${end.hour}${end.period}`
-    : t("venueProfile.pickOneDay");
+  // Saved in the old 12-hour form (other app versions read it); shown in 24-hour
+  const savedValue = `${groupDays(days)}: ${hour12Text(start)}-${hour12Text(end)}`;
+  const preview = days.length ? formatOpenHours(savedValue) : t("venueProfile.pickOneDay");
 
   const save = async () => {
     setSaving(true);
-    const ok = await onSave(preview);
+    const ok = await onSave(savedValue);
     setSaving(false);
     if (ok) onClose();
   };
@@ -383,18 +368,8 @@ function HoursSheet({ value, onClose, onSave }) {
           </View>
 
           <Text style={styles.sheetLabel}>{t("venueProfile.hours")}</Text>
-          <HourStepper
-            label={t("venueProfile.opens")}
-            hour={start.hour}
-            period={start.period}
-            onChange={(hour, period) => setStart({ hour, period })}
-          />
-          <HourStepper
-            label={t("venueProfile.closes")}
-            hour={end.hour}
-            period={end.period}
-            onChange={(hour, period) => setEnd({ hour, period })}
-          />
+          <HourStepper label={t("venueProfile.opens")} hour={start} onChange={setStart} />
+          <HourStepper label={t("venueProfile.closes")} hour={end} onChange={setEnd} />
 
           <View style={styles.hoursPreview}>
             <MaterialIcons name="schedule" size={18} color={COLORS.accent} />
@@ -790,7 +765,7 @@ export default function VenueProfile() {
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <SkeletonList kind="page" />
         )}
       </View>
     );
@@ -833,7 +808,7 @@ export default function VenueProfile() {
         action={<SmallButton label={t("venueProfile.edit")} icon="edit" onPress={() => setHoursOpen(true)} />}
       >
         {venue.open_hours ? (
-          <Text style={styles.cardText}>{venue.open_hours}</Text>
+          <Text style={styles.cardText}>{formatOpenHours(venue.open_hours)}</Text>
         ) : (
           <Text style={styles.cardPlaceholder}>{t("venueProfile.addOpeningHours")}</Text>
         )}
@@ -1039,7 +1014,7 @@ export default function VenueProfile() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={onRefresh}
+            onRefresh={withTap(onRefresh)}
             tintColor={COLORS.accent}
             colors={[COLORS.accent]}
           />
@@ -1316,7 +1291,7 @@ const useStyles = makeStyles((COLORS) => ({
   heroTitle: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   visibilityBadge: {
     alignSelf: "flex-start",
@@ -1538,7 +1513,7 @@ const useStyles = makeStyles((COLORS) => ({
   statValue: {
     color: COLORS.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   statLabel: {
     color: COLORS.textSecondary,
@@ -1715,7 +1690,7 @@ const useStyles = makeStyles((COLORS) => ({
   sheetTitle: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 14,
   },
   sheetLabel: {
@@ -1785,28 +1760,6 @@ const useStyles = makeStyles((COLORS) => ({
     fontSize: 18,
     fontWeight: "700",
   },
-  periodToggle: {
-    flexDirection: "row",
-    backgroundColor: COLORS.surface,
-    borderRadius: 12,
-    padding: 3,
-  },
-  periodOption: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 9,
-  },
-  periodOptionActive: {
-    backgroundColor: COLORS.accent,
-  },
-  periodText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  periodTextActive: {
-    color: COLORS.onAccent,
-  },
   hoursPreview: {
     flexDirection: "row",
     alignItems: "center",
@@ -1835,7 +1788,7 @@ const useStyles = makeStyles((COLORS) => ({
   sheetSaveText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 
   // Error

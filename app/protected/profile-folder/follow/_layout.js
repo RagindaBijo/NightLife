@@ -49,7 +49,7 @@ export default function FollowLayout() {
           },
           tabBarLabelStyle: {
             fontSize: 16,
-            fontWeight: 'bold',
+            fontWeight: '700',
             textTransform: 'none',
           },
           tabBarActiveTintColor: COLORS.accent,

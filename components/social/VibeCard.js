@@ -343,7 +343,7 @@ const useStyles = makeStyles((COLORS) => ({
   matchText: {
     color: "#FFFFFF",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   overlay: {
     position: "absolute",
@@ -402,7 +402,7 @@ const useStyles = makeStyles((COLORS) => ({
   groupLabel: {
     color: "rgba(255,255,255,0.75)",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.4,
   },
   chips: {

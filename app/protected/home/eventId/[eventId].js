@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +19,7 @@ import { musicIcon, musicLabel } from "../../../../lib/preferences";
 import { interests } from "../../../../lib/toggles";
 import { useI18n } from "../../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import SkeletonList from "../../../../components/SkeletonList";
 
 const SECTIONS = [
   { key: "details", labelKey: "event.details" },
@@ -115,7 +115,7 @@ export default function EventDetail() {
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <SkeletonList kind="page" />
         )}
         {backButton}
       </View>
@@ -347,7 +347,7 @@ const useStyles = makeStyles((COLORS) => ({
   dateDay: {
     color: COLORS.onImage,
     fontSize: 24,
-    fontWeight: "800",
+    fontWeight: "700",
     lineHeight: 26,
   },
   dateMonth: {
@@ -365,7 +365,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 4,
   },
   infoCard: {

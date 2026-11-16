@@ -11,6 +11,7 @@ import { api, saveSession } from "../lib/api";
 import { APP_INFO } from "../lib/appInfo";
 import { useI18n } from "../lib/i18n";
 import { normalizeEmail } from "../lib/validation";
+import { useLanguageStyles } from "../lib/theme-context";
 
 export const options = {
   headerShown: false,
@@ -26,6 +27,7 @@ const HIGHLIGHTS = [
 ];
 
 export default function Login() {
+  const styles = useLanguageStyles(baseStyles);
   const router = useRouter();
   const { t } = useI18n();
   const passwordRef = useRef(null);
@@ -150,7 +152,7 @@ export default function Login() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   content: {
     justifyContent: "center",
   },
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
   appName: {
     color: C.text,
     fontSize: 34,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.5,
     marginTop: 4,
   },
@@ -211,7 +213,7 @@ const styles = StyleSheet.create({
   formTitle: {
     color: C.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
     marginBottom: 4,
   },
   errorBox: {
@@ -258,12 +260,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   secondaryButton: {
-    height: 54,
+    minHeight: 54,
     borderRadius: 10,
     borderWidth: 1.5,
     borderColor: C.accent,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   secondaryButtonText: {
     color: C.accent,

@@ -155,17 +155,14 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.background,
   },
   iconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   title: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 16,
   },

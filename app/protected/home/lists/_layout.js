@@ -19,7 +19,7 @@ export default function ListsLayout() {
         },
         tabBarLabelStyle: {
           fontSize: 16,
-          fontWeight: "bold",
+          fontWeight: "700",
           color: COLORS.text, // Light text for labels
         },
         tabBarActiveTintColor: COLORS.accent, // Accent color for active tab

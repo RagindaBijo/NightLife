@@ -8,6 +8,7 @@ import { followLabelKey, pressFollow } from "../lib/follow";
 import { useI18n } from "../lib/i18n";
 import { openProfile } from "../lib/openProfile";
 import { makeStyles, useTheme } from "../lib/theme-context";
+import { tap, withTap } from "../lib/haptics";
 
 /**
  * People following an account (kind = "followers") or followed by it
@@ -56,6 +57,7 @@ export default function FollowList({ kind, userId }) {
   // Follow (a request until they accept), follow back (asks first), unfollow,
   // or take a request back
   const toggleFollow = async (person) => {
+    tap();
     try {
       const result = await pressFollow(person);
       if (!result) return;
@@ -93,7 +95,7 @@ export default function FollowList({ kind, userId }) {
       keyExtractor={(person) => String(person.id)}
       contentContainerStyle={people.length === 0 ? styles.grow : styles.list}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.accent} colors={[COLORS.accent]} />
+        <RefreshControl refreshing={refreshing} onRefresh={withTap(refresh)} tintColor={COLORS.accent} colors={[COLORS.accent]} />
       }
       ListEmptyComponent={
         <View style={styles.centered}>
@@ -242,12 +244,9 @@ const useStyles = makeStyles((COLORS) => ({
     color: COLORS.onAccent,
   },
   emptyIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   emptyTitle: {
     color: COLORS.text,

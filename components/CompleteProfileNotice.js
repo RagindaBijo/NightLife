@@ -86,17 +86,14 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.background,
   },
   iconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.accentSoft,
   },
   title: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 16,
   },
@@ -125,12 +122,14 @@ const useStyles = makeStyles((COLORS) => ({
   },
   button: {
     alignSelf: "stretch",
-    height: 46,
+    minHeight: 46,
     marginTop: 16,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   buttonText: {
     color: COLORS.onAccent,
@@ -157,6 +156,6 @@ const useStyles = makeStyles((COLORS) => ({
     flex: 1,
     color: COLORS.text,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 }));

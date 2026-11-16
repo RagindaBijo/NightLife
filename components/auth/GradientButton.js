@@ -1,8 +1,10 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { AUTH_COLORS as C } from "./authColors";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 /** Big solid brand button. Faded and not pressable while disabled or loading. */
 export default function GradientButton({ label, onPress, disabled, loading, style }) {
+  const styles = useLanguageStyles(baseStyles);
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -23,16 +25,18 @@ export default function GradientButton({ label, onPress, disabled, loading, styl
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     borderRadius: 10,
     overflow: "hidden",
   },
   gradient: {
-    height: 54,
+    minHeight: 54,
     backgroundColor: C.accent,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   label: {
     color: "#FFFFFF",

@@ -158,7 +158,7 @@ const useStyles = makeStyles((COLORS) => ({
     flex: 1,
     color: COLORS.textSecondary,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.4,
   },
   common: {
@@ -170,7 +170,7 @@ const useStyles = makeStyles((COLORS) => ({
   commonText: {
     color: COLORS.accent,
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   panel: {
     marginTop: 2,
@@ -194,7 +194,7 @@ const useStyles = makeStyles((COLORS) => ({
   groupTitle: {
     color: COLORS.textSecondary,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.4,
   },
   chips: {

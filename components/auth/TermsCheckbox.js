@@ -3,9 +3,11 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 /** Required "I agree to the Terms of Use and Privacy Policy" checkbox with links. */
 export default function TermsCheckbox({ checked, onChange }) {
+  const styles = useLanguageStyles(baseStyles);
   const { t } = useI18n();
   return (
     <View style={styles.row}>
@@ -34,7 +36,7 @@ export default function TermsCheckbox({ checked, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "flex-start",

@@ -20,6 +20,7 @@ import { useI18n } from "../../../../lib/i18n";
 import { usePlan } from "../../../../lib/plan";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
 import SkeletonList from "../../../../components/SkeletonList";
+import { withTap } from "../../../../lib/haptics";
 
 const CARD_TAGS = 2; // music styles shown on each card
 // Events are filtered by their music, and (Plus) "tonight only"
@@ -278,7 +279,7 @@ export default function Events() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={onRefresh}
+            onRefresh={withTap(onRefresh)}
             tintColor={COLORS.accent}
             colors={[COLORS.accent]}
           />
@@ -383,7 +384,7 @@ const useStyles = makeStyles((COLORS) => ({
   dateMonth: {
     color: COLORS.accentPink,
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.8,
   },
   dateDay: {
@@ -417,7 +418,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   meta: {
     color: COLORS.textSecondary,

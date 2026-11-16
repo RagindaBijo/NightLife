@@ -15,6 +15,7 @@ import { musicIcon, musicLabel, placeIcon, placeLabel } from "../../../lib/prefe
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 import { refreshUnread } from "../../../lib/unread";
 import { usePlan } from "../../../lib/plan";
+import { tap } from "../../../lib/haptics";
 
 const WS_URL = API_URL.replace(/^http/, "ws");
 const MESSAGE_MAX = 1000;
@@ -198,6 +199,7 @@ export default function ChatDetail() {
   const send = async () => {
     const body = text.trim();
     if (!body || isEnded) return;
+    tap();
     tempIds.current += 1;
     const tempId = `temp-${tempIds.current}`;
     setPending((prev) => [...prev, { tempId, body }]);
@@ -609,7 +611,7 @@ function EndedNotice({ onBack }) {
   return (
     <View style={styles.ended}>
       <View style={styles.endedIcon}>
-        <MaterialIcons name="hourglass-bottom" size={24} color={COLORS.accentPink} />
+        <MaterialIcons name="hourglass-bottom" size={36} color={COLORS.accentPink} />
       </View>
       <Text style={styles.endedTitle}>{t("chat.endedTitle")}</Text>
       <Text style={styles.notice}>{t("chat.endedText")}</Text>
@@ -664,7 +666,7 @@ const useStyles = makeStyles((COLORS) => ({
   headerName: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   headerSubRow: {
     flexDirection: "row",
@@ -795,7 +797,7 @@ const useStyles = makeStyles((COLORS) => ({
   introTitle: {
     color: COLORS.text,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 12,
   },
@@ -817,7 +819,7 @@ const useStyles = makeStyles((COLORS) => ({
   introLabel: {
     color: COLORS.textSecondary,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.4,
   },
   introChips: {
@@ -921,17 +923,14 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 6,
   },
   endedIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.surface,
   },
   endedTitle: {
     color: COLORS.text,
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   endedButton: {
     marginTop: 8,

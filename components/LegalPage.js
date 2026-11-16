@@ -15,7 +15,7 @@ export default function LegalPage({ icon, title, intro, updated, sections }) {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.hero}>
         <View style={styles.heroIcon}>
-          <MaterialIcons name={icon} size={28} color={COLORS.accent} />
+          <MaterialIcons name={icon} size={34} color={COLORS.accent} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <View style={styles.updatedChip}>
@@ -64,17 +64,14 @@ const useStyles = makeStyles((COLORS) => ({
     gap: 10,
   },
   heroIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: COLORS.accentSoft,
+    // Just the icon: no circle behind it
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     color: COLORS.text,
     fontSize: 24,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
   },
   updatedChip: {
@@ -116,7 +113,7 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.accentSoft,
     color: COLORS.accent,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
     lineHeight: 26,
   },

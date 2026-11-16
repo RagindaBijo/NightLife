@@ -5,6 +5,7 @@ import { WebView } from "react-native-webview";
 import { API_URL } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 /**
  * Cloudflare Turnstile ("you're not a robot") on the register screen. The
@@ -15,6 +16,7 @@ import { AUTH_COLORS as C } from "./authColors";
  * Change `key` to start the check again (e.g. after the server refused it).
  */
 export default function HumanCheck({ onToken }) {
+  const styles = useLanguageStyles(baseStyles);
   const { t } = useI18n();
   const [status, setStatus] = useState("checking"); // checking | ok | error
   const [needsClick, setNeedsClick] = useState(false); // Cloudflare wants a click
@@ -83,7 +85,7 @@ export default function HumanCheck({ onToken }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     marginTop: 4,
   },

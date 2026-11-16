@@ -232,12 +232,14 @@ const useStyles = makeStyles((COLORS) => ({
     color: COLORS.success,
   },
   button: {
-    height: 52,
+    minHeight: 52,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
     marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   buttonText: {
     color: COLORS.onAccent,

@@ -12,6 +12,7 @@ import { setNotificationCount } from "../lib/notifications";
 import { openProfile } from "../lib/openProfile";
 import { makeStyles, useTheme } from "../lib/theme-context";
 import SkeletonList from "../components/SkeletonList";
+import { withTap } from "../lib/haptics";
 
 /**
  * Follow requests (accept / decline), new followers (follow back), accepted
@@ -180,7 +181,7 @@ export default function Notifications() {
         keyExtractor={keyOf}
         contentContainerStyle={items.length ? styles.list : styles.grow}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.accent} colors={[COLORS.accent]} />
+          <RefreshControl refreshing={refreshing} onRefresh={withTap(refresh)} tintColor={COLORS.accent} colors={[COLORS.accent]} />
         }
         ListEmptyComponent={
           <View style={styles.centered}>
@@ -273,7 +274,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   list: {
     paddingBottom: 24,
@@ -321,7 +322,7 @@ const useStyles = makeStyles((COLORS) => ({
     lineHeight: 19,
   },
   name: {
-    fontWeight: "800",
+    fontWeight: "700",
   },
   time: {
     color: COLORS.textSecondary,
@@ -340,16 +341,17 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.surface,
   },
   primaryButton: {
-    height: 34,
+    minHeight: 34,
     paddingHorizontal: 14,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 6,
   },
   primaryText: {
     color: COLORS.onImage,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   secondaryButton: {
     backgroundColor: COLORS.surface,
@@ -378,7 +380,7 @@ const useStyles = makeStyles((COLORS) => ({
   emptyTitle: {
     color: COLORS.text,
     fontSize: 19,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 14,
   },
   emptyText: {

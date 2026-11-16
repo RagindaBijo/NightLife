@@ -22,6 +22,7 @@ import { useI18n } from "../../lib/i18n";
 import { useNotificationCount } from "../../lib/notifications";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 import SkeletonList from "../../components/SkeletonList";
+import { withTap } from "../../lib/haptics";
 
 export default function Social() {
   const { colors: COLORS } = useTheme();
@@ -230,7 +231,7 @@ export default function Social() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={refresh}
+            onRefresh={withTap(refresh)}
             tintColor={COLORS.accent}
             colors={[COLORS.accent]}
           />
@@ -284,7 +285,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.2,
   },
   subtitle: {
@@ -333,7 +334,7 @@ const useStyles = makeStyles((COLORS) => ({
   bellBadgeText: {
     color: COLORS.onAccent,
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   createButton: {
     flexDirection: "row",

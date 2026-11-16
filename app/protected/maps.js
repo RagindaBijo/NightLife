@@ -677,7 +677,7 @@ const useStyles = makeStyles((COLORS) => ({
   filterBadgeText: {
     color: COLORS.background, // opposite of the badge (COLORS.text) in both themes
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   quickChips: {
     gap: 8,
@@ -839,7 +839,7 @@ const useStyles = makeStyles((COLORS) => ({
   previewTitle: {
     color: COLORS.text,
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   previewTypes: {
     color: COLORS.accent,
@@ -898,7 +898,7 @@ const useStyles = makeStyles((COLORS) => ({
   sheetTitle: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   resetText: {
     color: COLORS.accent,
@@ -993,6 +993,6 @@ const useStyles = makeStyles((COLORS) => ({
   applyText: {
     color: COLORS.onAccent,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 }));

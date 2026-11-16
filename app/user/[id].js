@@ -22,6 +22,8 @@ import { followLabelKey, pressFollow } from "../../lib/follow";
 import { useI18n } from "../../lib/i18n";
 import { isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
 import { makeStyles, useTheme } from "../../lib/theme-context";
+import SkeletonList from "../../components/SkeletonList";
+import { tap, withTap } from "../../lib/haptics";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const GRID_GAP = 2;
@@ -107,6 +109,7 @@ export default function UserProfile() {
   // Follow (a request until they accept), follow back (asks first), unfollow,
   // or take a request back
   const toggleFollow = async () => {
+    tap();
     setFollowSaving(true);
     try {
       const result = await pressFollow(profile);
@@ -263,7 +266,7 @@ export default function UserProfile() {
               )}
             </>
           ) : (
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <SkeletonList kind="profile" />
           )}
         </View>
       </View>
@@ -281,7 +284,7 @@ export default function UserProfile() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={refresh}
+            onRefresh={withTap(refresh)}
             tintColor={COLORS.accent}
             colors={[COLORS.accent]}
           />
@@ -557,7 +560,7 @@ const useStyles = makeStyles((COLORS) => ({
   statValue: {
     color: COLORS.text,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   statLabel: {
     color: COLORS.textSecondary,
@@ -600,8 +603,10 @@ const useStyles = makeStyles((COLORS) => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    height: 40,
+    minHeight: 40,
     borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   followingButton: {
     backgroundColor: COLORS.surface,

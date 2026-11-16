@@ -81,7 +81,7 @@ const useStyles = makeStyles((COLORS) => ({
     flex: 1,
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   counter: {
     paddingVertical: 3,

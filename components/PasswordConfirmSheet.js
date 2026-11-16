@@ -123,10 +123,12 @@ const useStyles = makeStyles((COLORS) => ({
   },
   button: {
     flex: 1,
-    height: 46,
+    minHeight: 46,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   cancel: {
     backgroundColor: COLORS.surface,

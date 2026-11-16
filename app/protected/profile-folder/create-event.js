@@ -428,7 +428,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   header: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: COLORS.text,
     alignSelf: 'flex-start',
     marginBottom: 10,
@@ -455,7 +455,7 @@ const useStyles = makeStyles((COLORS) => ({
   pressableText: {
     fontSize: 16,
     color: COLORS.accent,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
   separatorText: {
     fontSize: 16,
@@ -473,7 +473,7 @@ const useStyles = makeStyles((COLORS) => ({
   uploadButtonText: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
   imageContainer: {
     position: 'relative',
@@ -498,7 +498,7 @@ const useStyles = makeStyles((COLORS) => ({
   removeButtonText: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
   modalContainer: {
     flex: 1,
@@ -515,7 +515,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: COLORS.text,
     marginBottom: 10,
   },
@@ -545,7 +545,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   confirmButtonText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: COLORS.text,
   },
   headerButtonText: {

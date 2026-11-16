@@ -83,7 +83,7 @@
 <body>
 <main>
   <h1>NightLife: features and plans</h1>
-  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional). Updated 31 October 2026.</p>
+  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional). Updated 16 November 2026.</p>
   <p class="count" id="count"></p>
   <div class="filters">
     <button data-show="all" aria-pressed="true">All</button>
@@ -126,7 +126,8 @@
       <li class="done"><span class="mark">✓</span><span><span class="title">Age rules</span><span class="note">The app is 13+. Discover and chat are 18+. Date of birth is asked once at sign-up (or the first time someone opens Discover or Chat) and can't be edited later. It's never shown; others only see the age.</span></span></li>
       <li class="done"><span class="mark">✓</span><span><span class="title">Change password</span><span class="note">Needs the current password and a strong new one. Every other phone logged into the account is logged out right away.</span></span></li>
       <li class="done"><span class="mark">✓</span><span><span class="title">Delete account</span><span class="note">Removes the account with its profile, posts, photos, chats, plan and usage data.</span></span></li>
-      <li class="done"><span class="mark">✓</span><span><span class="title">Languages and themes</span><span class="note">English and Georgian (can be changed before logging in). Light and dark theme, or follow the phone.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Languages and themes</span><span class="note">English and Georgian (can be changed before logging in). Light and dark theme, or follow the phone. 24-hour clock in both languages (opening hours too). Georgian text: no letter spacing, centred, smaller button labels, and buttons grow instead of cutting text. Errors from the server are shown as translated texts, never the server's English message.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Haptics</span><span class="note">A light vibration on like, Connect/Skip, sending a message, follow, "I'm going" and pull to refresh; a stronger one on a match. Other taps stay silent.</span></span></li>
       <li class="done"><span class="mark">✓</span><span><span class="title">Robot check at sign-up (Cloudflare Turnstile)</span><span class="note">Runs invisibly; the form shows its own line: "Checking you're not a robot…" then "✓ Not a robot" (or "Try again"). Cloudflare's box only appears when it needs a click. "Create account" works only after it passes, and the server refuses sign-ups without it. Free with no limit. Currently on Cloudflare's test key, see Security → "Real Turnstile keys".</span></span></li>
       <li class="done"><span class="mark">✓</span><span><span class="title">Confirm the email (6-digit code, required)</span><span class="note">After sign-up the app asks for the code sent by email and only opens once it's right. Logging in or opening the app with an unconfirmed account goes back to that screen; the server also refuses everything else until then. The only way out is "Log out" (for a wrong email). Codes work 15 minutes, once, with 5 wrong tries at most; only a hash is stored. Accounts made before this count as confirmed. For now in test mode: the code is shown in the app (see "Needs a domain").</span></span></li>
       <li class="done"><span class="mark">✓</span><span><span class="title">Forgot password</span><span class="note">"Forgot password?" on the login screen: enter the email, get a 6-digit code, set a new password, and you're logged in. Every other phone is logged out. It never tells whether an email has an account. Also confirms the email. In test mode for now.</span></span></li>
@@ -206,7 +207,7 @@
     <h2>Speed and scaling</h2>
     <ul>
       <li class="done"><span class="mark">✓</span><span><span class="title">Fast feed and indexes</span><span class="note">Feed loads in pages of 10 (server max 50). Database indexes for posts and likes.</span></span></li>
-      <li class="done"><span class="mark">✓</span><span><span class="title">Skeleton loaders</span><span class="note">Feed, venue and event lists, chats, requests and notifications show placeholder shapes instead of spinners.</span></span></li>
+      <li class="done"><span class="mark">✓</span><span><span class="title">Skeleton loaders</span><span class="note">Feed, venue and event lists, chats, requests, notifications, profiles, venue and event pages, Discover, venue stats and post lists show placeholder shapes instead of spinners.</span></span></li>
       <li class="todo"><span class="mark">✗</span><span><span class="title">Workers paid plan before launch</span><span class="note">$5 a month. The free plan allows 100,000 requests a day (about 1,000 active users). Paid covers tens of thousands of daily users.</span></span></li>
       <li class="minimal"><span class="mark">○</span><span><span class="title">Bigger scaling (later)</span><span class="note">Past about 50,000 daily users: cache venue and event lists, split data across databases (for example chat messages separately), or move to a bigger database. Not needed for launch.</span></span></li>
     </ul>

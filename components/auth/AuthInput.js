@@ -3,6 +3,7 @@ import { forwardRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
+import { useLanguageStyles } from "../../lib/theme-context";
 
 const STATUS_ICONS = {
   ok: { name: "check-circle", color: C.success },
@@ -18,6 +19,7 @@ const AuthInput = forwardRef(function AuthInput(
   { icon, secure = false, status, message, style, ...inputProps },
   ref,
 ) {
+  const styles = useLanguageStyles(baseStyles);
   const { t } = useI18n();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
@@ -80,7 +82,7 @@ const AuthInput = forwardRef(function AuthInput(
 
 export default AuthInput;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   box: {
     flexDirection: "row",
     alignItems: "center",

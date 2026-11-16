@@ -2,7 +2,6 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -14,6 +13,8 @@ import PostCard from "../../../components/PostCard";
 import { usePostFeed } from "../../../lib/usePostFeed";
 import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
+import SkeletonList from "../../../components/SkeletonList";
+import { withTap } from "../../../lib/haptics";
 
 /**
  * A user's posts as a feed (opened from the profile grid), scrolled to the
@@ -102,7 +103,7 @@ export default function PostList() {
               </Pressable>
             </>
           ) : (
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <SkeletonList kind="post" />
           )}
         </View>
       </View>
@@ -128,7 +129,7 @@ export default function PostList() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={refresh}
+            onRefresh={withTap(refresh)}
             tintColor={COLORS.accent}
             colors={[COLORS.accent]}
           />
@@ -184,7 +185,7 @@ const useStyles = makeStyles((COLORS) => ({
   headerTitle: {
     color: COLORS.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   headerSubtitle: {
     color: COLORS.textSecondary,

@@ -13,7 +13,7 @@ export default function SettingsLayout() {
         },
         headerTintColor: COLORS.text, // White text/icons for header
         headerTitleStyle: {
-          fontWeight: 'bold',
+          fontWeight: '700',
         },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: COLORS.background },

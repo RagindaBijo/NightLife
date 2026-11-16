@@ -13,11 +13,13 @@ import {
 import FavoriteStar from "../../../../components/FavoriteStar";
 import ListFilterSheet, { FilterButton, activeFilterCount } from "../../../../components/ListFilters";
 import { api, getSession } from "../../../../lib/api";
+import { formatOpenHours } from "../../../../lib/format";
 import { favorites } from "../../../../lib/toggles";
 import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../../lib/theme-context";
 import SkeletonList from "../../../../components/SkeletonList";
+import { withTap } from "../../../../lib/haptics";
 
 // Venues are filtered by their type and their rating (not by music)
 const NO_FILTERS = { venueTypes: [], minRating: 0 };
@@ -112,7 +114,7 @@ export default function Venues() {
               id: venue.id.toString(),
               title: venue.title || t("venue.numbered", { number: index + 1 }),
               address: venue.address || t("venue.noAddress"),
-              openHours: venue.open_hours || t("venue.defaultHours"),
+              openHours: formatOpenHours(venue.open_hours) || t("venue.defaultHours"),
               image: venue.photo_ids[0] || null,
               types: venue.types ?? [],
               ratingAvg: venue.rating_avg ?? null,
@@ -242,7 +244,7 @@ export default function Venues() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={onRefresh}
+            onRefresh={withTap(onRefresh)}
             tintColor={COLORS.accent}
             colors={[COLORS.accent]}
           />
@@ -355,7 +357,7 @@ const useStyles = makeStyles((COLORS) => ({
   ratingText: {
     color: "#1C1A1F",
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   ratingCount: {
     color: "#6E6C76",
@@ -387,7 +389,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   typeRow: {
     flexDirection: "row",

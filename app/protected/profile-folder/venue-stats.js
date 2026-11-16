@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../lib/api";
 import { formatEventTime } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
+import SkeletonList from "../../../components/SkeletonList";
+import { tap } from "../../../lib/haptics";
 
 /**
  * Venue Pro: the full stats dashboard (GET /api/venue/me/stats) — views over
@@ -59,7 +61,7 @@ export default function VenueStats() {
       <View style={styles.container}>
         {header}
         <View style={styles.centered}>
-          {error ? <Text style={styles.muted}>{error}</Text> : <ActivityIndicator size="large" color={COLORS.accent} />}
+          {error ? <Text style={styles.muted}>{error}</Text> : <SkeletonList kind="stats" />}
         </View>
       </View>
     );
@@ -90,6 +92,7 @@ export default function VenueStats() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={async () => {
+              tap();
               setRefreshing(true);
               await load();
               setRefreshing(false);
@@ -187,7 +190,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   pressed: {
     opacity: 0.6,
@@ -239,7 +242,7 @@ const useStyles = makeStyles((COLORS) => ({
   cardTitle: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
     marginBottom: 10,
   },
   chart: {
@@ -292,7 +295,7 @@ const useStyles = makeStyles((COLORS) => ({
   rowValue: {
     color: COLORS.text,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   eventText: {
     flex: 1,

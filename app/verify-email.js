@@ -8,6 +8,7 @@ import { AUTH_COLORS as C } from "../components/auth/authColors";
 import GradientButton from "../components/auth/GradientButton";
 import { api, clearSession } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { useLanguageStyles } from "../lib/theme-context";
 
 /**
  * Confirm your email: the 6-digit code sent by email. Required: opened after
@@ -17,6 +18,7 @@ import { useI18n } from "../lib/i18n";
  *   params: testCode (test mode: the code to show)
  */
 export default function VerifyEmail() {
+  const styles = useLanguageStyles(baseStyles);
   const router = useRouter();
   const { t, language } = useI18n();
   const params = useLocalSearchParams();
@@ -132,7 +134,7 @@ export default function VerifyEmail() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   header: {
     marginTop: 72,
     marginBottom: 20,

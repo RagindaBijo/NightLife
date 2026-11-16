@@ -1,4 +1,4 @@
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { memo, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,6 +6,7 @@ import { translate, useI18n } from "../lib/i18n";
 import { postRatio } from "../lib/postShape";
 import PhotoCarousel from "./PhotoCarousel";
 import { makeStyles, useTheme } from "../lib/theme-context";
+import { tap } from "../lib/haptics";
 
 const DOUBLE_TAP_MS = 280;
 
@@ -55,11 +56,10 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
   const [likeScale] = useState(() => new Animated.Value(1));
   // Venues post under their venue name, shown in a different colour
   const byVenue = String(post.user_type) === "2";
-  const name = byVenue
-    ? post.venue_name || translate("venue.fallbackTitle")
-    : post.username || `User${post.user_id}`;
+  const name = byVenue ? post.venue_name || translate("venue.fallbackTitle") : post.username;
 
   const popLike = () => {
+    tap();
     likeScale.setValue(0.8);
     Animated.spring(likeScale, {
       toValue: 1,
@@ -91,6 +91,9 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
       lastTap.current = now;
     }
   };
+
+  // People without a username can't post, and the feed skips them too; just in case
+  if (!name) return null;
 
   return (
     <View style={styles.post}>
@@ -162,7 +165,7 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
             },
           ]}
         >
-          <Ionicons name="heart" size={104} color="#FFFFFF" style={styles.burstShadow} />
+          <MaterialIcons name="favorite" size={104} color="#FFFFFF" style={styles.burstShadow} />
         </Animated.View>
       </View>
 
@@ -179,8 +182,8 @@ const PostCard = memo(function PostCard({ post, onToggleLike, onOptions, onAutho
           accessibilityLabel={`${post.isLiked ? t("post.unlike") : t("post.like")}, ${t("post.likeCount", { count: post.likes })}`}
         >
           <Animated.View style={{ transform: [{ scale: likeScale }] }}>
-            <Ionicons
-              name={post.isLiked ? "heart" : "heart-outline"}
+            <MaterialIcons
+              name={post.isLiked ? "favorite" : "favorite-border"}
               size={27}
               color={post.isLiked ? COLORS.like : COLORS.text}
             />
@@ -310,7 +313,7 @@ const useStyles = makeStyles((COLORS) => ({
   likeCount: {
     color: COLORS.text,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   caption: {
     color: COLORS.text,
@@ -318,7 +321,7 @@ const useStyles = makeStyles((COLORS) => ({
     lineHeight: 20,
   },
   captionUser: {
-    fontWeight: "800",
+    fontWeight: "700",
   },
   time: {
     color: COLORS.textSecondary,

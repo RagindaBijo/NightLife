@@ -8,6 +8,7 @@ import { useI18n } from "../../../lib/i18n";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 import { refreshUnread, subscribeInbox } from "../../../lib/unread";
 import SkeletonList from "../../../components/SkeletonList";
+import { withTap } from "../../../lib/haptics";
 
 /**
  * Chat requests waiting for an answer, opened from the button on the chat list.
@@ -109,7 +110,7 @@ export default function ChatRequests() {
         keyExtractor={(request) => String(request.id)}
         contentContainerStyle={requests.length ? styles.list : styles.grow}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.accent} colors={[COLORS.accent]} />
+          <RefreshControl refreshing={refreshing} onRefresh={withTap(refresh)} tintColor={COLORS.accent} colors={[COLORS.accent]} />
         }
         ListEmptyComponent={
           <View style={styles.centered}>
@@ -194,7 +195,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   list: {
     paddingHorizontal: 16,
@@ -259,16 +260,17 @@ const useStyles = makeStyles((COLORS) => ({
     backgroundColor: COLORS.surfacePressed,
   },
   acceptButton: {
-    height: 38,
+    minHeight: 38,
     paddingHorizontal: 16,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 6,
   },
   acceptText: {
     color: COLORS.onImage,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   centered: {
     flex: 1,
@@ -284,7 +286,7 @@ const useStyles = makeStyles((COLORS) => ({
   emptyTitle: {
     color: COLORS.text,
     fontSize: 19,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 14,
   },
   emptyText: {

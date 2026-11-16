@@ -163,7 +163,7 @@ const useStyles = makeStyles((COLORS) => ({
   title: {
     color: COLORS.text,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   hint: {
     color: COLORS.textSecondary,
@@ -201,11 +201,13 @@ const useStyles = makeStyles((COLORS) => ({
   },
   primary: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   primaryText: {
     color: COLORS.onAccent,
@@ -213,12 +215,13 @@ const useStyles = makeStyles((COLORS) => ({
     fontWeight: "700",
   },
   secondary: {
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: 18,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLORS.background,
+    paddingVertical: 6,
   },
   deleteText: {
     color: COLORS.danger,
