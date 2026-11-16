@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useNavigation, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -20,7 +21,7 @@ import { APP_INFO } from "../../../lib/appInfo";
 import { LANGUAGES, useI18n } from "../../../lib/i18n";
 import { usePlan } from "../../../lib/plan";
 import { useUserType } from "../../../lib/session-context";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { THEMES, makeStyles, useTheme } from "../../../lib/theme-context";
 
 // ── UI pieces ────────────────────────────────────
 
@@ -66,36 +67,59 @@ function Section({ title, children }) {
   );
 }
 
+// "system" follows the phone; the rest are THEMES in lib/theme-context.js
 const THEME_OPTIONS = [
-  { key: "light", labelKey: "settings.themeLight", icon: "light-mode" },
-  { key: "dark", labelKey: "settings.themeDark", icon: "dark-mode" },
-  { key: "system", labelKey: "settings.themeSystem", icon: "brightness-auto" },
+  { key: "system", labelKey: "settings.themeSystem" },
+  { key: "dark", labelKey: "settings.themeDark" },
+  { key: "light", labelKey: "settings.themeLight" },
+  { key: "ember", labelKey: "settings.themeEmber" },
+  { key: "ocean", labelKey: "settings.themeOcean" },
 ];
 
+/** List of themes with a colour dot; Ember and Ocean are locked without Plus / Venue Pro. */
 function ThemePicker() {
   const { colors: COLORS, preference, setPreference } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
+  const router = useRouter();
+  const plan = usePlan();
+  const unlocked = plan.isPlus || plan.isVenuePro;
   return (
-    <View style={styles.themeRow} accessibilityRole="radiogroup">
-      {THEME_OPTIONS.map((option) => {
+    <View style={styles.sectionCard} accessibilityRole="radiogroup">
+      {THEME_OPTIONS.map((option, index) => {
         const active = option.key === preference;
+        const theme = THEMES[option.key];
+        const locked = !!theme?.paid && !unlocked;
         return (
           <Pressable
             key={option.key}
-            onPress={() => setPreference(option.key)}
-            style={[styles.themeOption, active && styles.themeOptionActive]}
+            onPress={() =>
+              locked
+                ? router.push({ pathname: "/paywall", params: { feature: "themes" } })
+                : setPreference(option.key)
+            }
+            style={({ pressed }) => [
+              styles.row,
+              index < THEME_OPTIONS.length - 1 && styles.rowDivider,
+              pressed && styles.rowPressed,
+            ]}
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
           >
-            <MaterialIcons
-              name={option.icon}
-              size={22}
-              color={active ? COLORS.accent : COLORS.textSecondary}
-            />
-            <Text style={[styles.themeLabel, active && styles.themeLabelActive]}>
-              {t(option.labelKey)}
-            </Text>
+            {theme ? (
+              // The theme's background with its accent in the middle
+              <View style={[styles.themeDot, { backgroundColor: theme.colors.background }]}>
+                <View style={[styles.themeDotAccent, { backgroundColor: theme.colors.accent }]} />
+              </View>
+            ) : (
+              <MaterialIcons name="brightness-auto" size={22} color={COLORS.textSecondary} />
+            )}
+            <Text style={[styles.rowLabel, active && styles.languageLabelActive]}>{t(option.labelKey)}</Text>
+            {active ? (
+              <MaterialIcons name="check" size={22} color={COLORS.accent} />
+            ) : (
+              locked && <MaterialIcons name="lock-outline" size={20} color={COLORS.textSecondary} />
+            )}
           </Pressable>
         );
       })}
@@ -228,12 +252,13 @@ function HelpSheet({ visible, onClose, onFeedback }) {
 
 export default function Settings() {
   const { colors: COLORS } = useTheme();
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const styles = useStyles();
   const navigation = useNavigation();
   const router = useRouter();
   const isVenue = useUserType() === "2";
   const plan = usePlan();
+  const [photo, setPhoto] = useState(null); // profile photo, or a venue's cover
   const [email, setEmail] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -252,13 +277,19 @@ export default function Settings() {
       .catch((err) => console.warn("Couldn't load account email:", err.message));
   }, []);
 
-  // Whether the profile is hidden (personal accounts only)
+  // Profile photo (a venue's cover photo) for the account card, and whether
+  // the profile is hidden (personal accounts only)
   useEffect(() => {
-    if (isVenue) return;
     getSession()
-      .then((session) => (session ? api(`/api/user/${session.userId}`) : null))
-      .then((profile) => profile && setHidden(!!profile.is_hidden))
-      .catch((err) => console.warn("Couldn't load privacy setting:", err.message));
+      .then((session) =>
+        session ? api(isVenue ? `/api/venue/${session.userId}` : `/api/user/${session.userId}`) : null,
+      )
+      .then((profile) => {
+        if (!profile) return;
+        setPhoto((isVenue ? profile.photo_ids?.[0] : profile.profile_photo) || null);
+        if (!isVenue) setHidden(!!profile.is_hidden);
+      })
+      .catch((err) => console.warn("Couldn't load profile:", err.message));
   }, [isVenue]);
 
   const toggleHidden = async (value) => {
@@ -355,9 +386,13 @@ export default function Settings() {
 
         {/* Account card */}
         <View style={[styles.accountCard, { backgroundColor: COLORS.surface }]}>
-          <View style={[styles.accountAvatar, { backgroundColor: COLORS.accent }]}>
-            <MaterialIcons name={isVenue ? "storefront" : "person"} size={28} color={COLORS.onImage} />
-          </View>
+          {photo ? (
+            <Image source={{ uri: photo }} style={styles.accountAvatar} contentFit="cover" />
+          ) : (
+            <View style={[styles.accountAvatar, { backgroundColor: COLORS.accent }]}>
+              <MaterialIcons name={isVenue ? "storefront" : "person"} size={28} color={COLORS.onImage} />
+            </View>
+          )}
           <View style={styles.accountText}>
             <Text style={styles.accountEmail} numberOfLines={1}>
               {email ?? " "}
@@ -386,7 +421,7 @@ export default function Settings() {
             <Text style={styles.plusSub} numberOfLines={1}>
               {(isVenue ? plan.isVenuePro : plan.isPlus)
                 ? t("paywall.activeShort", {
-                    date: new Date(plan.expires_at).toLocaleDateString(language === "ka" ? "ka-GE" : "en-GB", {
+                    date: new Date(plan.expires_at).toLocaleDateString(t("format.locale"), {
                       day: "numeric",
                       month: "short",
                     }),
@@ -650,32 +685,19 @@ const useStyles = makeStyles((COLORS) => ({
     letterSpacing: 0.6,
     marginLeft: 4,
   },
-  themeRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  themeOption: {
-    flex: 1,
+  themeDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.textSecondary,
     alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.surface,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: "transparent",
-    paddingVertical: 14,
+    justifyContent: "center",
   },
-  themeOptionActive: {
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.accentSoft,
-  },
-  themeLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  themeLabelActive: {
-    color: COLORS.accent,
-    fontWeight: "700",
+  themeDotAccent: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   languageLabelActive: {
     color: COLORS.accent,

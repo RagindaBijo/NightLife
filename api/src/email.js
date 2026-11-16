@@ -40,6 +40,22 @@ const TEXTS = {
         `პაროლის აღსადგენი კოდია ${code}.\n\nკოდი მოქმედებს ${CODE_MINUTES} წუთი. თუ ეს თქვენ არ მოგითხოვიათ, წერილი უგულებელყავით; პაროლი არ შეიცვლება.`,
     },
   },
+  ru: {
+    verify: {
+      subject: "Ваш код NightLife",
+      body: (code) =>
+        `Ваш код для подтверждения почты: ${code}.
+
+Он действует ${CODE_MINUTES} минут. Если вы не регистрировались в NightLife, просто проигнорируйте это письмо.`,
+    },
+    reset: {
+      subject: "Сброс пароля NightLife",
+      body: (code) =>
+        `Ваш код для сброса пароля: ${code}.
+
+Он действует ${CODE_MINUTES} минут. Если вы этого не запрашивали, просто проигнорируйте письмо; пароль останется прежним.`,
+    },
+  },
 };
 
 export const emailTestMode = (env) => env.EMAIL_TEST_MODE === "1";
@@ -68,7 +84,7 @@ async function sendEmail(env, { to, subject, text }) {
 
 /**
  * Makes a new 6-digit code for the account and emails it.
- *   purpose: "verify" | "reset";  language: "en" | "ka"
+ *   purpose: "verify" | "reset";  language: "en" | "ka" | "ru"
  * Returns { sent, test_code? } (test_code only in test mode).
  * Throws 429 "code_recently_sent" if one was made less than a minute ago.
  */

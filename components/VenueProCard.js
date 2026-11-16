@@ -12,7 +12,7 @@ import { makeStyles, useTheme } from "../lib/theme-context";
  */
 export default function VenueProCard({ plan, onBoost, boosting }) {
   const { colors: COLORS } = useTheme();
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const styles = useStyles();
   const router = useRouter();
   const boosts = plan.venue?.boosts;
@@ -40,7 +40,7 @@ export default function VenueProCard({ plan, onBoost, boosting }) {
   const boostRunning = !!boosts?.active;
   // When the running boost ends, e.g. "Tue 21:30"
   const until = boosts?.active_until
-    ? new Date(boosts.active_until).toLocaleString(language === "ka" ? "ka-GE" : "en-GB", {
+    ? new Date(boosts.active_until).toLocaleString(t("format.locale"), {
         weekday: "short",
         hour: "2-digit",
         minute: "2-digit",

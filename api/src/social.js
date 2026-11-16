@@ -235,14 +235,19 @@ export async function chatStatusFor(db, meId, otherId) {
 
 const PUSH_TEXT = {
   en: {
-    match: ["It's a match! 🎉", "You and {name} like each other. Say hi!"],
+    match: ["It's a match!", "You and {name} like each other. Say hi!"],
     request: ["New chat request", "{name} wants to chat with you."],
     accepted: ["Request accepted", "{name} accepted your chat request."],
   },
   ka: {
-    match: ["დამთხვევაა! 🎉", "თქვენ და {name} ერთმანეთი მოგეწონათ. მიესალმეთ!"],
-    request: ["ჩატის ახალი მოთხოვნა", "{name} გთხოვთ ჩატს."],
+    match: ["დაკავშირდით!", "თქვენ და {name} ერთმანეთი მოგეწონათ. მიესალმეთ!"],
+    request: ["ჩატის ახალი მოთხოვნა", "{name} გთავაზობთ ჩატს."],
     accepted: ["მოთხოვნა მიღებულია", "{name}-მა მიიღო თქვენი ჩატის მოთხოვნა."],
+  },
+  ru: {
+    match: ["Это взаимно!", "Вы и {name} понравились друг другу. Поздоровайтесь!"],
+    request: ["Новый запрос на чат", "{name} хочет пообщаться с вами."],
+    accepted: ["Запрос принят", "{name} принял(а) ваш запрос на чат."],
   },
 };
 

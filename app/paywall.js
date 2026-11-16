@@ -24,12 +24,14 @@ const PLUS_FEATURES = [
   { key: "events_tonight", free: false, paid: true },
   { key: "distance", free: "text", paid: "text" },
   { key: "badge", free: false, paid: true },
+  { key: "themes", free: false, paid: true },
 ];
 const VENUE_FEATURES = [
   { key: "venue_boosts", free: false, paid: "text" },
   { key: "venue_stats", free: "text", paid: "text" },
   { key: "venue_photos", free: "text", paid: "text" },
   { key: "venue_posts", free: "text", paid: "text" },
+  { key: "themes", free: false, paid: true },
 ];
 
 // Prices are starting points from docs/business-model.md (§3 people, §4 venues)
@@ -50,7 +52,7 @@ export default function Paywall() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors: COLORS } = useTheme();
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const styles = useStyles();
   const plan = usePlan();
   // Venues get Venue Pro instead of Plus (the server sends `venue` only to venues)
@@ -104,7 +106,7 @@ export default function Paywall() {
   };
 
   const until = plan.expires_at
-    ? new Date(plan.expires_at).toLocaleDateString(language === "ka" ? "ka-GE" : "en-GB", {
+    ? new Date(plan.expires_at).toLocaleDateString(t("format.locale"), {
         day: "numeric",
         month: "long",
         year: "numeric",
