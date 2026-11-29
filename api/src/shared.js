@@ -369,7 +369,7 @@ export function cleanEventMusic(value) {
 
 // ── Images ───────────────────────────────────────
 
-export const IMAGE_DOMAIN = "https://night-life-api.elevator-rand.workers.dev/images";
+export const IMAGE_DOMAIN = "https://night-life-api.cerberus-apps.workers.dev/images";
 
 /**
  * Stored key → full public URL (the API always returns full URLs).

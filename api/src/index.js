@@ -1,4 +1,3 @@
-import { reportError } from "./alerts";
 import { emailTestMode, sendCode, useCode } from "./email";
 import {
   HttpError,
@@ -2893,7 +2892,6 @@ async function handleRequest(request, env, ctx) {
         );
       }
       console.error(`Unhandled error on ${method} ${pathname}:`, err);
-      reportError(env, ctx, { where: `${method} ${pathname}`, err, userId: user?.userId });
       return json({ error: "Server error" }, 500);
     }
 }
@@ -2911,12 +2909,11 @@ export default {
 
   // Cron (see wrangler.toml): removes ended chats so those pairs can meet again
   async scheduled(event, env, ctx) {
-    // A failed job is logged and posted to the Discord errors channel
+    // A failed job is logged
     const job = (name, promise) =>
       ctx.waitUntil(
         promise.catch((err) => {
           console.error(`${name} failed:`, err);
-          reportError(env, ctx, { where: `cron: ${name}`, err });
         }),
       );
     job("chat clean-up", cleanUpExpiredChats(env).then((count) => console.log(`Cleaned up ${count} ended chats`)));

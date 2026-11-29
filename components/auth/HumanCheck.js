@@ -61,7 +61,9 @@ export default function HumanCheck({ onToken }) {
           containerStyle={styles.web}
           scrollEnabled={false}
           javaScriptEnabled
-          originWhitelist={["https://*"]}
+          domStorageEnabled
+          // Turnstile also needs its blank inner frames (Cloudflare's WebView rules)
+          originWhitelist={["https://*", "about:blank", "about:srcdoc"]}
           setSupportMultipleWindows={false}
         />
       </View>
