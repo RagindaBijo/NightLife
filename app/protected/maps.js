@@ -9,7 +9,6 @@ import {
   Keyboard,
   Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,20 +16,16 @@ import {
   TextInput,
   View,
 } from "react-native";
-import MapView, { Marker } from "react-native-maps";
+import { Camera, Map as MapLibreMap, Marker, NativeUserLocation } from "@maplibre/maplibre-react-native";
 import { api } from "../../lib/api";
 import { translate, useI18n } from "../../lib/i18n";
+import { mapStyleFor, toLngLat } from "../../lib/mapStyle";
 import { usePlan } from "../../lib/plan";
 import { VENUE_TYPES, venueTypeIcon, venueTypeLabel } from "../../lib/venueTypes";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 
 // Tbilisi – used until the user's location is known
-const DEFAULT_REGION = {
-  latitude: 41.6938,
-  longitude: 44.8015,
-  latitudeDelta: 0.0922,
-  longitudeDelta: 0.0421,
-};
+const DEFAULT_VIEW = { center: [44.8015, 41.6938], zoom: 12 };
 
 const RATING_OPTIONS = [
   { value: 0, labelKey: "map.anyRating" },
@@ -40,18 +35,6 @@ const RATING_OPTIONS = [
 ];
 
 const MAX_DISTANCE = 26; // slider's last step means "any distance"
-
-// Dark map for Google Maps (Android) in dark mode; iOS follows userInterfaceStyle
-const DARK_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#18171C" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8F8C97" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#18171C" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2A2830" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#34323B" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0e1626" }] },
-];
 
 function distanceKm(from, to) {
   const R = 6371;
@@ -151,7 +134,9 @@ export default function Maps() {
   const { t } = useI18n();
   const styles = useStyles();
   const router = useRouter();
-  const mapRef = useRef(null);
+  const cameraRef = useRef(null);
+  // A pin tap also reaches the map on some phones: the map ignores that tap
+  const markerPressedAt = useRef(0);
   const [venues, setVenues] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [location, setLocation] = useState(null);
@@ -211,10 +196,7 @@ export default function Maps() {
           };
           setLocation(coords);
           if (animate) {
-            mapRef.current?.animateToRegion(
-              { ...coords, latitudeDelta: 0.05, longitudeDelta: 0.05 },
-              600,
-            );
+            cameraRef.current?.easeTo({ center: toLngLat(coords), zoom: 13, duration: 600 });
           }
         })
         // Location services off, timeout, etc. – the map still works without it
@@ -274,56 +256,68 @@ export default function Maps() {
     setMaxDistance(MAX_DISTANCE);
   };
 
+  // Same Google Maps link as "Get directions" on the venue page (by address; the pin's
+  // coordinates if the venue has no address). Opens the maps app, or the browser.
+  const openDirections = async (venue) => {
+    const { latitude, longitude } = venue.coordinate;
+    const destination = encodeURIComponent(venue.address || `${latitude},${longitude}`);
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving`;
+    try {
+      await Linking.openURL(url);
+    } catch (err) {
+      console.error("Error opening Google Maps:", err);
+    }
+  };
+
   const selectVenue = (venue) => {
     setSelectedId(venue.id);
-    mapRef.current?.animateToRegion(
-      { ...venue.coordinate, latitudeDelta: 0.02, longitudeDelta: 0.02 },
-      400,
-    );
+    cameraRef.current?.easeTo({ center: toLngLat(venue.coordinate), zoom: 14.5, duration: 400 });
   };
 
   // ── Render ──
 
   return (
     <View style={styles.container}>
-      <MapView
-        ref={mapRef}
+      <MapLibreMap
         style={StyleSheet.absoluteFill}
-        initialRegion={DEFAULT_REGION}
-        showsUserLocation={locationStatus === "granted"}
-        showsMyLocationButton={false}
-        showsCompass={false}
-        toolbarEnabled={false}
-        userInterfaceStyle={scheme}
-        customMapStyle={Platform.OS === "android" && scheme === "dark" ? DARK_MAP_STYLE : undefined}
-        // Touching or dragging the map closes the search keyboard
+        mapStyle={mapStyleFor(scheme)}
+        compass={false}
+        logo={false}
+        touchPitch={false}
+        attributionPosition={{ bottom: 8, left: 8 }}
+        // Touching the map closes the search keyboard and the venue preview
         onPress={() => {
+          if (Date.now() - markerPressedAt.current < 400) return;
           Keyboard.dismiss();
           setSelectedId(null);
         }}
-        onPanDrag={Keyboard.dismiss}
+        onRegionWillChange={(event) => {
+          if (event.nativeEvent.userInteraction) Keyboard.dismiss();
+        }}
       >
+        <Camera ref={cameraRef} initialViewState={DEFAULT_VIEW} />
+        {locationStatus === "granted" && <NativeUserLocation />}
         {visibleVenues.map((venue) => {
           const selected = venue.id === selectedId;
           return (
             <Marker
               // Re-mount on selection change so the custom view redraws
               key={`${venue.id}-${selected ? "on" : "off"}`}
-              coordinate={venue.coordinate}
-              onPress={(e) => {
-                e.stopPropagation();
+              id={venue.id}
+              lngLat={toLngLat(venue.coordinate)}
+              anchor="bottom"
+              onPress={() => {
+                markerPressedAt.current = Date.now();
                 Keyboard.dismiss();
                 selectVenue(venue);
               }}
-              tracksViewChanges={false}
-              anchor={{ x: 0.5, y: 1 }}
-              zIndex={selected ? 2 : 1}
+              style={{ zIndex: selected ? 2 : 1 }}
             >
               <VenueMarker venue={venue} selected={selected} />
             </Marker>
           );
         })}
-      </MapView>
+      </MapLibreMap>
 
       {/* Search + quick type filters */}
       <View style={styles.topOverlay} pointerEvents="box-none">
@@ -476,6 +470,16 @@ export default function Maps() {
                   : selectedVenue.address || t("venue.noAddress")}
               </Text>
             </View>
+            {/* Straight to the maps app, without opening the venue page first */}
+            <Pressable
+              onPress={() => openDirections(selectedVenue)}
+              style={({ pressed }) => [styles.directionsButton, pressed && styles.pressed]}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t("venue.getDirections")}
+            >
+              <MaterialIcons name="location-on" size={24} color={COLORS.onAccent} />
+            </Pressable>
             <View style={styles.previewSide}>
               <Pressable
                 onPress={() => setSelectedId(null)}
@@ -858,6 +862,15 @@ const useStyles = makeStyles((COLORS) => ({
   ratingValue: {
     color: COLORS.text,
     fontWeight: "700",
+  },
+  directionsButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    marginLeft: 8,
+    backgroundColor: COLORS.accent,
+    alignItems: "center",
+    justifyContent: "center",
   },
   previewSide: {
     alignSelf: "stretch",

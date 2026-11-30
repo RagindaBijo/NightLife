@@ -1,4 +1,5 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -29,6 +30,10 @@ function ThemedStack() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+      {/* Android's back / home / recent buttons (3-button phones) follow the app's theme.
+          The grey layer Android puts behind them is off (enforceContrast in app.json),
+          so the tab bar's colour shows through. */}
+      <NavigationBar style={scheme === 'light' ? 'dark' : 'light'} />
       <Stack>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />

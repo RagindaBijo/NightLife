@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  PixelRatio,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,21 +22,34 @@ import { api, getSession } from "../../lib/api";
 import { followLabelKey, pressFollow } from "../../lib/follow";
 import { useI18n } from "../../lib/i18n";
 import { isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
+import { useOneLineFit } from "../../lib/oneLineFit";
 import { makeStyles, useTheme } from "../../lib/theme-context";
 import SkeletonList from "../../components/SkeletonList";
 import { tap, withTap } from "../../lib/haptics";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const GRID_GAP = 2;
-const TILE_WIDTH = (SCREEN_WIDTH - GRID_GAP * 2) / 3;
+// Rounded down to whole screen pixels: if three tiles add up to even a hair
+// more than the screen width, the third one wraps to a new row (Android)
+const TILE_WIDTH =
+  Math.floor(((SCREEN_WIDTH - GRID_GAP * 2) / 3) * PixelRatio.get()) / PixelRatio.get();
 const TILE_HEIGHT = (TILE_WIDTH * 5) / 4; // 4:5, same as posts in the feed
+const STAT_PADDING = 4;
+const STAT_LABEL_KEYS = ["profile.posts", "profile.followers", "profile.following"];
 
-function Stat({ value, label }) {
+function Stat({ value, label, fontSize, onLayout }) {
   const styles = useStyles();
   return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value ?? 0} ${label}`}>
+    <View
+      style={styles.stat}
+      onLayout={onLayout}
+      accessible
+      accessibilityLabel={`${value ?? 0} ${label}`}
+    >
       <Text style={styles.statValue}>{value ?? 0}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statLabel, fontSize && { fontSize }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -48,6 +62,12 @@ export default function UserProfile() {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
+  // Labels under the numbers stay on one line, all at the same size (lib/oneLineFit.js)
+  const statFit = useOneLineFit(
+    STAT_LABEL_KEYS.map((key) => t(key)),
+    styles.statLabel,
+    styles.statLabel.fontSize,
+  );
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState(null);
   const [error, setError] = useState(null); // "not_found" | message
@@ -308,9 +328,17 @@ export default function UserProfile() {
               </View>
             </View>
             <View style={styles.stats}>
-              <Stat value={profile.posts_count} label={t("profile.posts")} />
-              <Stat value={profile.followers_count} label={t("profile.followers")} />
-              <Stat value={profile.following_count} label={t("profile.following")} />
+              {statFit.measurer}
+              <Stat
+                value={profile.posts_count}
+                label={t("profile.posts")}
+                fontSize={statFit.fontSize}
+                onLayout={(event) =>
+                  statFit.setRoom(Math.floor(event.nativeEvent.layout.width) - STAT_PADDING * 2)
+                }
+              />
+              <Stat value={profile.followers_count} label={t("profile.followers")} fontSize={statFit.fontSize} />
+              <Stat value={profile.following_count} label={t("profile.following")} fontSize={statFit.fontSize} />
             </View>
           </View>
 
@@ -555,7 +583,10 @@ const useStyles = makeStyles((COLORS) => ({
     marginLeft: 12,
   },
   stat: {
+    // Three equal parts of the row; long labels shrink to fit (statFit)
+    flex: 1,
     alignItems: "center",
+    paddingHorizontal: STAT_PADDING,
   },
   statValue: {
     color: COLORS.text,

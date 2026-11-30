@@ -6,35 +6,24 @@ import {
   ActivityIndicator,
   Keyboard,
   Linking,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import MapView from "react-native-maps";
+import { Camera, Map as MapLibreMap, NativeUserLocation } from "@maplibre/maplibre-react-native";
 import { setPickedLocation } from "../../../lib/locationPick";
 import { useI18n } from "../../../lib/i18n";
+import { mapStyleFor, toLngLat } from "../../../lib/mapStyle";
 import { makeStyles, useTheme } from "../../../lib/theme-context";
 
 // Tbilisi – used when there's no saved location and no GPS
 const DEFAULT_CENTER = { latitude: 41.6938, longitude: 44.8015 };
-const ZOOM = { latitudeDelta: 0.01, longitudeDelta: 0.01 };
+const ZOOM = 16; // street level, so the pin can sit on the entrance
 
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 const NOMINATIM_HEADERS = { "Accept-Language": "en", "User-Agent": "NightLifeApp/1.0" };
-
-const DARK_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#18171C" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8F8C97" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#18171C" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2A2830" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#34323B" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0E1626" }] },
-];
 
 function parseLatLong(value) {
   const [lat, lon] = (value || "").split(",").map((part) => parseFloat(part));
@@ -73,7 +62,7 @@ export default function LocationPicker() {
   const styles = useStyles();
   const { currentLatLong } = useLocalSearchParams();
   const router = useRouter();
-  const mapRef = useRef(null);
+  const cameraRef = useRef(null);
   const geocodeTimer = useRef(null);
   const searchTimer = useRef(null);
   const [initialCenter] = useState(() => parseLatLong(currentLatLong) ?? DEFAULT_CENTER);
@@ -85,6 +74,8 @@ export default function LocationPicker() {
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [locationDenied, setLocationDenied] = useState(false);
+  // The blue dot only shows once location access is allowed
+  const [locationGranted, setLocationGranted] = useState(false);
 
   // Look up the address under the pin (debounced while the map moves)
   const lookUpAddress = useCallback((coordinate) => {
@@ -106,7 +97,7 @@ export default function LocationPicker() {
   };
 
   const moveTo = (coordinate) => {
-    mapRef.current?.animateToRegion({ ...coordinate, ...ZOOM }, 500);
+    cameraRef.current?.easeTo({ center: toLngLat(coordinate), zoom: ZOOM, duration: 500 });
   };
 
   const goToMyLocation = useCallback(
@@ -118,18 +109,16 @@ export default function LocationPicker() {
             return null;
           }
           setLocationDenied(false);
+          setLocationGranted(true);
           return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         })
         .then((position) => {
           if (!position) return;
-          mapRef.current?.animateToRegion(
-            {
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-              ...ZOOM,
-            },
-            500,
-          );
+          cameraRef.current?.easeTo({
+            center: [position.coords.longitude, position.coords.latitude],
+            zoom: ZOOM,
+            duration: 500,
+          });
         })
         .catch((err) => console.warn("Couldn't get location:", err.message)),
     [],
@@ -138,6 +127,9 @@ export default function LocationPicker() {
   // First address lookup; jump to the user's position if no location is saved yet
   useEffect(() => {
     lookUpAddress(initialCenter); // "resolving" already starts as true
+    Location.getForegroundPermissionsAsync()
+      .then(({ status }) => setLocationGranted(status === "granted"))
+      .catch(() => {});
     if (!parseLatLong(currentLatLong)) goToMyLocation();
     return () => {
       clearTimeout(geocodeTimer.current);
@@ -182,25 +174,29 @@ export default function LocationPicker() {
 
   return (
     <View style={styles.container}>
-      <MapView
-        ref={mapRef}
+      <MapLibreMap
         style={StyleSheet.absoluteFill}
-        initialRegion={{ ...initialCenter, ...ZOOM }}
-        showsUserLocation={!locationDenied}
-        showsMyLocationButton={false}
-        showsCompass={false}
-        toolbarEnabled={false}
-        userInterfaceStyle={scheme}
-        customMapStyle={Platform.OS === "android" && scheme === "dark" ? DARK_MAP_STYLE : undefined}
-        onRegionChange={() => !moving && setMoving(true)}
-        onRegionChangeComplete={(region) => {
+        mapStyle={mapStyleFor(scheme)}
+        compass={false}
+        logo={false}
+        touchPitch={false}
+        touchRotate={false}
+        attributionPosition={{ bottom: 8, left: 8 }}
+        onRegionWillChange={(event) => {
+          if (event.nativeEvent.userInteraction) Keyboard.dismiss();
+        }}
+        onRegionIsChanging={() => !moving && setMoving(true)}
+        onRegionDidChange={(event) => {
           setMoving(false);
-          const coordinate = { latitude: region.latitude, longitude: region.longitude };
+          const [longitude, latitude] = event.nativeEvent.center;
+          const coordinate = { latitude, longitude };
           setCenter(coordinate);
           resolveAddress(coordinate);
         }}
-        onPanDrag={() => Keyboard.dismiss()}
-      />
+      >
+        <Camera ref={cameraRef} initialViewState={{ center: toLngLat(initialCenter), zoom: ZOOM }} />
+        {locationGranted && <NativeUserLocation />}
+      </MapLibreMap>
 
       {/* Fixed pin in the middle of the map */}
       <View style={styles.pinWrap} pointerEvents="none">

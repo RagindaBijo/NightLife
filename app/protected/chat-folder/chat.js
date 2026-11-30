@@ -26,9 +26,61 @@ export default function Chat() {
   const styles = useStyles();
   return (
     <View style={styles.container}>
-      <SocialGate>
+      {/* While the 18+ check loads, the same placeholder the list shows, so nothing jumps */}
+      <SocialGate loading={<ChatPlaceholder />}>
         <ChatList />
       </SocialGate>
+    </View>
+  );
+}
+
+/** Title, Requests button and the disappearing hint; the same in every state. */
+function ChatHeader({ requestCount = 0 }) {
+  const { colors: COLORS } = useTheme();
+  const { t } = useI18n();
+  const styles = useStyles();
+  const plan = usePlan();
+  const router = useRouter();
+  return (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>{t("chat.messages")}</Text>
+        {/* Chat requests live on their own screen; the number shows how many are waiting */}
+        <Pressable
+          onPress={() => router.push("/protected/chat-folder/requests")}
+          style={({ pressed }) => [styles.requestsButton, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={t("chat.requestsTitle")}
+        >
+          <MaterialIcons name="mark-chat-unread" size={18} color={COLORS.text} />
+          <Text style={styles.requestsText}>{t("chat.requestsButton")}</Text>
+          {requestCount > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{requestCount > 99 ? "99+" : requestCount}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+      <View style={styles.hintRow}>
+        <MaterialIcons name="hourglass-bottom" size={14} color={COLORS.accentPink} />
+        <Text style={styles.subtitle}>{t("chat.disappearHint", { count: plan.limits?.chat_hours ?? 24 })}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Header and grey rows in the same places as the loaded list. */
+function ChatPlaceholder() {
+  const styles = useStyles();
+  return (
+    <View style={styles.flex}>
+      <View style={styles.headerPad}>
+        <ChatHeader />
+      </View>
+      {/* The grey rows fill their parent, so they get their own box under the header */}
+      <View style={styles.flex}>
+        <SkeletonList kind="row" />
+      </View>
     </View>
   );
 }
@@ -66,7 +118,6 @@ function ChatList() {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
-  const plan = usePlan();
   const router = useRouter();
   const [data, setData] = useState(null); // { chats, requests, me }
   const [error, setError] = useState(null);
@@ -103,48 +154,18 @@ function ChatList() {
   const openChat = (chat) => router.push(`/protected/chat-folder/${chat.id}`);
   const requestCount = data?.requests.length ?? 0;
 
-  const header = (
-    <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <Text style={styles.title}>{t("chat.messages")}</Text>
-        {/* Chat requests live on their own screen; the number shows how many are waiting */}
-        <Pressable
-          onPress={() => router.push("/protected/chat-folder/requests")}
-          style={({ pressed }) => [styles.requestsButton, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.requestsTitle")}
-        >
-          <MaterialIcons name="mark-chat-unread" size={18} color={COLORS.text} />
-          <Text style={styles.requestsText}>{t("chat.requestsButton")}</Text>
-          {requestCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{requestCount > 99 ? "99+" : requestCount}</Text>
-            </View>
-          )}
-        </Pressable>
-      </View>
-      <View style={styles.hintRow}>
-        <MaterialIcons name="hourglass-bottom" size={14} color={COLORS.accentPink} />
-        <Text style={styles.subtitle}>{t("chat.disappearHint", { count: plan.limits?.chat_hours ?? 24 })}</Text>
-      </View>
-    </View>
-  );
+  const header = <ChatHeader requestCount={requestCount} />;
 
   if (!data) {
+    if (!error) return <ChatPlaceholder />;
     return (
       <View style={styles.flex}>
-        {header}
+        <View style={styles.headerPad}>{header}</View>
         <View style={styles.centered}>
-          {error ? (
-            <>
-              <Text style={styles.emptyText}>{error}</Text>
-              <Pressable onPress={load} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
-                <Text style={styles.secondaryText}>{t("common.tryAgain")}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <SkeletonList kind="row" />
-          )}
+          <Text style={styles.emptyText}>{error}</Text>
+          <Pressable onPress={load} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
+            <Text style={styles.secondaryText}>{t("common.tryAgain")}</Text>
+          </Pressable>
         </View>
       </View>
     );
@@ -288,9 +309,13 @@ const useStyles = makeStyles((COLORS) => ({
     paddingTop: 12,
     paddingBottom: 6,
   },
+  // Same side space as the list (styles.list), so the header doesn't shift when it loads
+  headerPad: {
+    paddingHorizontal: 16,
+  },
   title: {
     color: COLORS.text,
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "700",
   },
   hintRow: {

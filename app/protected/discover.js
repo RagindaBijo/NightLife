@@ -364,7 +364,7 @@ const useStyles = makeStyles((COLORS) => ({
   },
   title: {
     color: COLORS.text,
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "700",
   },
   subtitle: {

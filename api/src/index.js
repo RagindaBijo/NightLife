@@ -1,4 +1,5 @@
-import { emailTestMode, sendCode, useCode } from "./email";
+import { webPage } from "./pages";
+import { emailTestMode, sendCode, redeemCode } from "./email";
 import {
   HttpError,
   IMAGE_DOMAIN,
@@ -192,7 +193,7 @@ async function verifyToken(token, secret) {
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
 
     return payload;
-  } catch (error) {
+  } catch {
     return null; // Any error → treat as invalid
   }
 }
@@ -637,6 +638,13 @@ async function handleRequest(request, env, ctx) {
       // IMAGE ROUTES (R2)
       // ════════════════════════════════════════════
 
+      // GET /privacy, /terms, /support  – Public pages for the store listings
+      // (plus /logo.png and /favicon.png), see pages.js
+      if (method === "GET") {
+        const page = webPage(request, pathname);
+        if (page) return page;
+      }
+
       // GET /turnstile  – The bot check shown on the register screen
       if (route("GET", /^\/turnstile$/)) {
         if (!env.TURNSTILE_SITE_KEY) return json({ error: "Not found" }, 404);
@@ -980,7 +988,7 @@ async function handleRequest(request, env, ctx) {
         requireUser(user);
         await rateLimit(env.AUTH_LIMITER, `auth:${clientIp}`);
         const { code } = await readJson(request);
-        await useCode(env, { userId: user.userId, purpose: "verify", code });
+        await redeemCode(env, { userId: user.userId, purpose: "verify", code });
         await env.DB.prepare("UPDATE login_data SET email_verified_at = ? WHERE id = ?")
           .bind(new Date().toISOString(), user.userId)
           .run();
@@ -1021,7 +1029,7 @@ async function handleRequest(request, env, ctx) {
         if (passwordProblems(body.password).length > 0) {
           throw new HttpError(400, "Password is too weak", "weak_password");
         }
-        await useCode(env, { userId: account.id, purpose: "reset", code: body.code });
+        await redeemCode(env, { userId: account.id, purpose: "reset", code: body.code });
         const now = new Date().toISOString();
         await env.DB.batch([
           // The code proved the inbox is theirs, so the email counts as confirmed too
@@ -2908,7 +2916,7 @@ export default {
   },
 
   // Cron (see wrangler.toml): removes ended chats so those pairs can meet again
-  async scheduled(event, env, ctx) {
+  async scheduled(_event, env, ctx) {
     // A failed job is logged
     const job = (name, promise) =>
       ctx.waitUntil(

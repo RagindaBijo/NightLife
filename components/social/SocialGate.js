@@ -15,7 +15,7 @@ import { MIN_AGE, birthDateToIso, maskBirthDate } from "../../lib/validation";
  *  • under 18 → explains that these features are 18+
  *  • otherwise → children
  */
-export default function SocialGate({ children }) {
+export default function SocialGate({ children, loading }) {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
@@ -42,6 +42,8 @@ export default function SocialGate({ children }) {
   );
 
   if (!access) {
+    // A screen can pass its own placeholder (`loading`) instead of the spinner
+    if (!error && loading) return loading;
     return (
       <View style={styles.centered}>
         {error ? (

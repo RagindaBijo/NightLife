@@ -7,6 +7,7 @@ import {
   Alert,
   Animated,
   Dimensions,
+  PixelRatio,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -32,7 +33,10 @@ import { withTap } from "../../../lib/haptics";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const GRID_GAP = 2;
-const TILE_WIDTH = (SCREEN_WIDTH - GRID_GAP * 2) / 3;
+// Rounded down to whole screen pixels: if three tiles add up to even a hair
+// more than the screen width, the third one wraps to a new row (Android)
+const TILE_WIDTH =
+  Math.floor(((SCREEN_WIDTH - GRID_GAP * 2) / 3) * PixelRatio.get()) / PixelRatio.get();
 const TILE_HEIGHT = (TILE_WIDTH * 5) / 4; // 4:5, same as posts in the feed
 
 const TABS = [
@@ -43,6 +47,8 @@ const TABS = [
 ];
 
 const TAB_LABEL_PADDING = 4;
+const STAT_PADDING = 4;
+const STAT_LABEL_KEYS = ["profile.posts", "profile.followers", "profile.following"];
 
 // ── Data loaders for each tab ────────────────────
 
@@ -104,17 +110,20 @@ const TAB_LOADERS = {
 
 // ── Small UI pieces ──────────────────────────────
 
-function Stat({ value, label, onPress }) {
+function Stat({ value, label, onPress, fontSize, onLayout }) {
   const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
+      onLayout={onLayout}
       style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel={`${value} ${label}`}
     >
       <Text style={styles.statValue}>{value ?? 0}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statLabel, fontSize && { fontSize }]} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -206,6 +215,12 @@ export default function Profile() {
     TABS.map((tab) => t(tab.labelKey)),
     [styles.tabLabel, styles.tabLabelActive],
     styles.tabLabel.fontSize,
+  );
+  // Same for the labels under the numbers (posts, followers, following)
+  const statFit = useOneLineFit(
+    STAT_LABEL_KEYS.map((key) => t(key)),
+    styles.statLabel,
+    styles.statLabel.fontSize,
   );
   const navigation = useNavigation();
   const router = useRouter();
@@ -564,10 +579,20 @@ export default function Profile() {
               {plan.isPlus && <PlusBadge />}
             </View>
             <View style={styles.stats}>
-              <Stat value={user.posts} label={t("profile.posts")} onPress={() => selectTab("posts")} />
+              {statFit.measurer}
+              <Stat
+                value={user.posts}
+                label={t("profile.posts")}
+                onPress={() => selectTab("posts")}
+                fontSize={statFit.fontSize}
+                onLayout={(event) =>
+                  statFit.setRoom(Math.floor(event.nativeEvent.layout.width) - STAT_PADDING * 2)
+                }
+              />
               <Stat
                 value={user.followers}
                 label={t("profile.followers")}
+                fontSize={statFit.fontSize}
                 onPress={() =>
                   router.push({
                     pathname: "/protected/profile-folder/follow",
@@ -578,6 +603,7 @@ export default function Profile() {
               <Stat
                 value={user.following}
                 label={t("profile.following")}
+                fontSize={statFit.fontSize}
                 onPress={() =>
                   router.push({
                     pathname: "/protected/profile-folder/follow",
@@ -733,10 +759,11 @@ const useStyles = makeStyles((COLORS) => ({
     justifyContent: "space-around",
   },
   stat: {
+    // Three equal parts of the row; long labels shrink to fit (statFit)
+    flex: 1,
     alignItems: "center",
     paddingVertical: 6,
-    paddingHorizontal: 4,
-    minWidth: 64,
+    paddingHorizontal: STAT_PADDING,
   },
   statValue: {
     color: COLORS.text,

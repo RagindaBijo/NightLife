@@ -120,7 +120,7 @@ export async function sendCode(env, { userId, email, purpose, language }) {
  * Checks a code. Right: the code is used up and true is returned.
  * Wrong / expired: 400 "invalid_code"; too many wrong tries: 429 "too_many_attempts".
  */
-export async function useCode(env, { userId, purpose, code }) {
+export async function redeemCode(env, { userId, purpose, code }) {
   const db = env.DB;
   const row = await db
     .prepare("SELECT code_hash, expires_at, attempts FROM email_codes WHERE user_id = ? AND purpose = ?")

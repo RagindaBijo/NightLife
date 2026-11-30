@@ -167,11 +167,11 @@ function HelpSheet({ visible, onClose, onFeedback }) {
 
   const emailSupport = async () => {
     const url = `mailto:${APP_INFO.supportEmail}?subject=${encodeURIComponent(t("settings.helpSubject", { name: APP_INFO.name }))}`;
+    // Opened directly: on Android 11+ canOpenURL says "no" for mailto links unless the app
+    // lists them in its manifest. Without a mail app openURL fails, and the address is shown.
     try {
-      if (await Linking.canOpenURL(url)) {
-        await Linking.openURL(url);
-        return;
-      }
+      await Linking.openURL(url);
+      return;
     } catch (err) {
       console.warn("Couldn't open mail app:", err.message);
     }

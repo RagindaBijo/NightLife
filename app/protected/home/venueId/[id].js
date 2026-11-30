@@ -198,13 +198,10 @@ export default function VenueDetail() {
   const openMaps = async () => {
     const address = encodeURIComponent(venue.address);
     const url = `https://www.google.com/maps/dir/?api=1&destination=${address}&travelmode=driving`;
+    // Opened directly: on Android 11+ canOpenURL says "no" for web links unless the app
+    // lists them in its manifest, even though the maps app or browser opens them fine
     try {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
-        await Linking.openURL(url);
-      } else {
-        console.error("Cannot open Google Maps");
-      }
+      await Linking.openURL(url);
     } catch (err) {
       console.error("Error opening Google Maps:", err);
     }

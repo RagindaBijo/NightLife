@@ -12,6 +12,12 @@ compatibility_flags = ["nodejs_compat"]
 [observability]
 enabled = true
 
+# The logo and icon on the public pages (src/pages.js) are bundled as binary data
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "night_life_app"
