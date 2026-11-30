@@ -65,6 +65,13 @@
         {
           "enforceContrast": false
         }
+      ],
+      [
+        "@sentry/react-native",
+        {
+          "organization": "nightlife-7q",
+          "project": "react-native"
+        }
       ]
     ],
     "locales": {

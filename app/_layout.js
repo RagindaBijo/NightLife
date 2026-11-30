@@ -1,11 +1,26 @@
+import * as Sentry from '@sentry/react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import ErrorScreen from '../components/ErrorScreen';
 import SplashOverlay from '../components/SplashOverlay';
 import { I18nProvider, useI18n } from '../lib/i18n';
 import { AppThemeProvider, useTheme } from '../lib/theme-context';
+
+// Crash reports go to sentry.io (free plan). The DSN isn't a secret: it only lets
+// the app send reports. Development and store builds are kept apart by `environment`.
+Sentry.init({
+  dsn: 'https://bbd0239430024448c768f311de2554d3@o4512523126636544.ingest.de.sentry.io/4512523153768528',
+  environment: __DEV__ ? 'development' : 'production',
+  sendDefaultPii: false, // no IP addresses or other personal data
+});
+
+// A screen that crashes shows "Something went wrong · Try again" instead of a white screen
+export function ErrorBoundary(props) {
+  return <ErrorScreen {...props} />;
+}
 
 function ThemedStack() {
   const { scheme, colors } = useTheme();
@@ -54,7 +69,7 @@ function ThemedStack() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     // KeyboardProvider: lets screens follow the keyboard frame by frame (the chat input bar).
     // The app draws edge to edge under Android's status and navigation bars (Expo's
@@ -71,3 +86,6 @@ export default function RootLayout() {
     </KeyboardProvider>
   );
 }
+
+// Sentry.wrap also reports crashes that happen outside a screen
+export default Sentry.wrap(RootLayout);

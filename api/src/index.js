@@ -3,6 +3,7 @@ import { emailTestMode, sendCode, redeemCode } from "./email";
 import {
   HttpError,
   IMAGE_DOMAIN,
+  setPublicUrl,
   COMPLETE_PROFILE_SQL,
   MOCK_PRODUCTS,
   MUSIC_GENRES,
@@ -640,9 +641,10 @@ async function handleRequest(request, env, ctx) {
 
       // GET /privacy, /terms, /support  – Public pages for the store listings
       // (plus /logo.png and /favicon.png), see pages.js
-      if (method === "GET") {
+      // HEAD too: some link checkers only ask whether the page exists (same headers, no body)
+      if (method === "GET" || method === "HEAD") {
         const page = webPage(request, pathname);
-        if (page) return page;
+        if (page) return method === "HEAD" ? new Response(null, page) : page;
       }
 
       // GET /turnstile  – The bot check shown on the register screen
@@ -2907,6 +2909,7 @@ async function handleRequest(request, env, ctx) {
 export default {
   // A renewed login token goes back in the X-New-Token header; the app saves it
   async fetch(request, env, ctx) {
+    setPublicUrl(env.PUBLIC_URL); // live server or staging: image links use its own address
     const response = await handleRequest(request, env, ctx);
     const renewed = renewedTokens.get(request);
     if (!renewed || response.status === 101) return response; // 101: WebSocket

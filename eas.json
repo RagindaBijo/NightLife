@@ -9,7 +9,10 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://night-life-api-staging.cerberus-apps.workers.dev"
+      }
     },
     "production": {
       "autoIncrement": true

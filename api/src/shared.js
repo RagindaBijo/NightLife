@@ -369,7 +369,14 @@ export function cleanEventMusic(value) {
 
 // ── Images ───────────────────────────────────────
 
-export const IMAGE_DOMAIN = "https://night-life-api.cerberus-apps.workers.dev/images";
+// Images are served by this server at /images. The address differs between the live
+// server and staging, so it comes from PUBLIC_URL in wrangler.toml (setPublicUrl,
+// called on every request); this default is the live address.
+export let IMAGE_DOMAIN = "https://night-life-api.cerberus-apps.workers.dev/images";
+
+export function setPublicUrl(url) {
+  if (url) IMAGE_DOMAIN = `${url.replace(/\/$/, "")}/images`;
+}
 
 /**
  * Stored key → full public URL (the API always returns full URLs).

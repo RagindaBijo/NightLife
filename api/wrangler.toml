@@ -1,5 +1,7 @@
 # Night-Life API – Cloudflare Worker
-# Deploy:       npx wrangler deploy
+# Deploy:       npx wrangler deploy                 (the live server; it warns that
+#               staging exists too, that's expected. Staging: add --env staging,
+#               see the STAGING section at the end; try changes there first)
 # Live logs:    npx wrangler tail
 # Secrets (never put them in this file):  npx wrangler secret put JWT_SECRET
 
@@ -56,9 +58,12 @@ new_sqlite_classes = ["ChatRoom"]
 # (POST /api/me/plan/mock-purchase). Set to "0" or remove before launch, when
 # RevenueCat + real store purchases take over.
 [vars]
+# This server's public address (image links are built from it). Staging has its own.
+PUBLIC_URL = "https://night-life-api.cerberus-apps.workers.dev"
 MOCK_PAYMENTS = "1"
 # Bot check on sign-up (Cloudflare Turnstile). The site key is public; the
-# widget (hostname night-life-api.cerberus-apps.workers.dev) is in the
+# widget (hostnames night-life-api.cerberus-apps.workers.dev and
+# night-life-api-staging.cerberus-apps.workers.dev) is in the
 # Cloudflare dashboard → Turnstile. The matching secret is set with
 # `npx wrangler secret put TURNSTILE_SECRET`. Without that secret the server
 # skips the check.
@@ -77,3 +82,54 @@ crons = ["0 * * * *"]
 name = "WRITE_LIMITER"
 namespace_id = "1003"
 simple = { limit = 30, period = 60 }
+
+# ── STAGING ──────────────────────────────────────────────────────────────────
+# A separate test copy of the server with its own address, database, images and
+# rate-limit counters, so testing never touches real users' data. Development
+# (npx expo start, development and preview builds) talks to it; store builds talk
+# to the live server above. Everything above that isn't repeated here (the
+# database, images, limits, chat rooms, vars) is NOT shared with staging.
+#   Deploy:    npx wrangler deploy --env staging
+#   Logs:      npx wrangler tail --env staging
+#   Secrets:   npx wrangler secret put JWT_SECRET --env staging
+#   Database:  npx wrangler d1 execute night_life_app_staging --remote --env staging --file migrations/<file>.sql
+# Address: https://night-life-api-staging.cerberus-apps.workers.dev
+[env.staging]
+name = "night-life-api-staging"
+
+[env.staging.vars]
+PUBLIC_URL = "https://night-life-api-staging.cerberus-apps.workers.dev"
+MOCK_PAYMENTS = "1"
+# Same Turnstile widget as the live server; its hostname list includes staging too
+TURNSTILE_SITE_KEY = "0x4AAAAAAGYvnzS-7DKWXxFh"
+EMAIL_TEST_MODE = "1"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "night_life_app_staging"
+database_id = "9c9d8aa1-6539-4492-8169-8dd0e65b2238"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "R2"
+bucket_name = "night-life-images-staging"
+
+# Own counters (other ids than the live server), same limits
+[[env.staging.ratelimits]]
+name = "AUTH_LIMITER"
+namespace_id = "2001"
+simple = { limit = 10, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "SEARCH_LIMITER"
+namespace_id = "2002"
+simple = { limit = 60, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "WRITE_LIMITER"
+namespace_id = "2003"
+simple = { limit = 30, period = 60 }
+
+[[env.staging.durable_objects.bindings]]
+name = "CHAT_ROOMS"
+class_name = "ChatRoom"
