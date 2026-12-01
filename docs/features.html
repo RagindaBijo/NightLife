@@ -78,14 +78,46 @@
   .note { color: var(--muted); font-size: 13.5px; display: block; margin-top: 2px; }
   .note ol { margin: 4px 0 0; padding-left: 18px; }
   code { font-size: 12.5px; background: var(--line); padding: 1px 4px; border-radius: 4px; }
+  /* Development score */
+  .score { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 20px; }
+  .score-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .score-total { font-size: 30px; font-weight: 700; }
+  .score-total small { font-size: 15px; color: var(--muted); font-weight: 400; }
+  .score-row { display: grid; grid-template-columns: 170px 1fr 34px; gap: 10px; align-items: center; margin-top: 8px; font-size: 13.5px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 4px; }
+  .good { background: var(--done); }
+  .ok { background: var(--maybe); }
+  .weak { background: var(--todo); }
+  .score-num { text-align: right; font-weight: 600; }
+  .score-why { color: var(--muted); font-size: 13px; grid-column: 1 / -1; margin-top: -4px; }
+  .score h3 { font-size: 14px; margin: 14px 0 4px; }
+  .score ul.raise li { display: list-item; border: 0; padding: 2px 0; margin-left: 18px; list-style: disc; font-size: 13.5px; }
+  @media (max-width: 520px) { .score-row { grid-template-columns: 120px 1fr 30px; } }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>NightLife: features and plans</h1>
-  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional) · ↻ = every release (a checklist to repeat, not part of finishing the app). Updated 30 November 2026.</p>
+  <p class="sub">✓ = done · ✗ = still to do (the app or the business can't run without it) · ○ = minimal (must do, but small; things run without it) · ⚠ = could do (optional) · ↻ = every release (a checklist to repeat, not part of finishing the app). Updated 1 December 2026.</p>
   <p class="count" id="count"></p>
+  <div class="score">
+    <div class="score-head"><span class="score-total">78<small> / 100</small></span><span class="sub">Development and structure · last review 1 December 2026</span></div>
+    <div class="score-row"><span>Structure and organization</span><div class="bar"><span class="good" style="width:82%"></span></div><span class="score-num">82</span><span class="score-why">Standard Expo layout; app, components, lib and api clearly split; consistent naming. One very big server file and one very big screen.</span></div>
+    <div class="score-row"><span>Code quality</span><div class="bar"><span class="ok" style="width:75%"></span></div><span class="score-num">75</span><span class="score-why">Careful, well-commented code that handles bad data. Big functions, two kinds of server error answers, user types as bare 1 / 2.</span></div>
+    <div class="score-row"><span>Security</span><div class="bar"><span class="good" style="width:85%"></span></div><span class="score-num">85</span><span class="score-why">Safe database queries, permission checks on every endpoint, rate limits, real image checks, hashed passwords, secrets out of git, bot check.</span></div>
+    <div class="score-row"><span>Testing</span><div class="bar"><span class="weak" style="width:60%"></span></div><span class="score-num">60</span><span class="score-why">357 server tests on a fresh database. No app tests, and nothing runs them automatically.</span></div>
+    <div class="score-row"><span>Operations</span><div class="bar"><span class="good" style="width:81%"></span></div><span class="score-num">81</span><span class="score-why">Staging and live servers, crash reports with an error screen, server logs, a fixed deploy order and release checklist.</span></div>
+    <div class="score-row"><span>Documentation</span><div class="bar"><span class="good" style="width:85%"></span></div><span class="score-num">85</span><span class="score-why">README, this page, and comments that explain why.</span></div>
+    <h3>What would raise it</h3>
+    <ul class="raise">
+      <li>Split <code>api/src/index.js</code> and <code>venue-profile.js</code> into smaller files (structure, code quality).</li>
+      <li>Automatic checks on every push with GitHub Actions, plus tests for the logic in <code>lib/</code> (testing).</li>
+      <li>One kind of error answer on the server, and named user types instead of 1 / 2 (code quality).</li>
+    </ul>
+  </div>
+
   <div class="filters">
     <button data-show="all" aria-pressed="true">All</button>
     <button data-show="todo" aria-pressed="false">Only to do</button>
@@ -264,7 +296,7 @@
   <section>
     <h2>Every release</h2>
     <ul>
-      <li class="release"><span class="mark">↻</span><span><span class="title">Dependency check</span><span class="note">Run <code>npm audit</code> in the project and in <code>api</code>. Only use <code>npm audit fix</code>, never <code>--force</code> (it changes Expo's own version and breaks the project). Last run 29 November 2026: server 0 issues; app 8 left, none fixable without the next Expo version (<code>decode-uri-component</code> inside <code>expo-router</code>, the only one in the app itself, low risk; the rest in Expo's tools on your computer).</span></span></li>
+      <li class="release"><span class="mark">↻</span><span><span class="title">Dependency check</span><span class="note">Run <code>npm audit</code> in the project and in <code>api</code>. Only use <code>npm audit fix</code>, never <code>--force</code> (it changes Expo's own version and breaks the project). Last run 1 December 2026: server 0 issues; app 7 left (3 high, 4 moderate), none fixable without the next Expo version (<code>decode-uri-component</code> inside <code>expo-router</code>, the only one in the app itself, low risk; the rest in Expo's tools on your computer).</span></span></li>
       <li class="release"><span class="mark">↻</span><span><span class="title">Expo package versions</span><span class="note">Run <code>npx expo install --check</code>. If packages are behind, <code>npx expo install --fix</code>. Native packages changing means a new build on the Mac (below).</span></span></li>
       <li class="release"><span class="mark">↻</span><span><span class="title">Tests and lint</span><span class="note"><code>npm test</code> in <code>api</code> (all must pass) and <code>npm run lint</code> in the project.</span></span></li>
       <li class="release"><span class="mark">↻</span><span><span class="title">Going live in the right order</span><span class="note">0. Staging first, with the same steps and <code>--env staging</code> added: <code>npx wrangler d1 execute night_life_app_staging --remote --env staging --file migrations/000X_….sql</code>, then <code>npx wrangler deploy --env staging</code>, then try it in the app (<code>npx expo start</code> uses staging). Only when it works there: 1. Database changes on the live server: <code>npx wrangler d1 execute night_life_app --remote --file migrations/000X_….sql</code> in <code>api</code>. 2. Then the live server: <code>npx wrangler deploy</code>. 3. Then the app build. New server code that uses new tables or columns fails if the database isn't changed first.</span></span></li>

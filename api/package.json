@@ -6,7 +6,6 @@
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
     "db:migrate:local": "wrangler d1 migrations apply night_life_app --local",
-    "db:migrate:remote": "wrangler d1 migrations apply night_life_app --remote",
     "test": "node tests/run.cjs"
   },
   "devDependencies": {
