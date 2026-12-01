@@ -7,7 +7,7 @@ import Followers from './followers';
 import Following from './following';
 import { useI18n } from '../../../../lib/i18n';
 import { useOneLineFit } from '../../../../lib/oneLineFit';
-import { makeStyles, useTheme } from '../../../../lib/theme-context';
+import { makeStyles, useTheme } from '../../../../lib/themeContext';
 
 const Tab = createMaterialTopTabNavigator();
 

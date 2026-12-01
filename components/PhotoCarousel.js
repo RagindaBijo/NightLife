@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { makeStyles } from "../lib/theme-context";
+import { makeStyles } from "../lib/themeContext";
 
 /**
  * A post's photos, swiped left and right (like Instagram), with dots and a

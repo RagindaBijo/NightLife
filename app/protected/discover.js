@@ -18,7 +18,7 @@ import VibeCard from "../../components/social/VibeCard";
 import { api } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { countUse, isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
-import { makeStyles, useTheme } from "../../lib/theme-context";
+import { makeStyles, useTheme } from "../../lib/themeContext";
 import SkeletonList from "../../components/SkeletonList";
 import { success, tap } from "../../lib/haptics";
 
@@ -336,7 +336,7 @@ function Deck() {
               onPress={() => {
                 const chatId = match.chat_id;
                 setMatch(null);
-                router.push(`/protected/chat-folder/${chatId}`, { withAnchor: true });
+                router.push(`/protected/chat/${chatId}`, { withAnchor: true });
               }}
               style={({ pressed }) => [styles.matchPrimary, pressed && styles.pressed]}
             >

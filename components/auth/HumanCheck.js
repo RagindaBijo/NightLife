@@ -5,7 +5,7 @@ import { WebView } from "react-native-webview";
 import { API_URL } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
-import { useLanguageStyles } from "../../lib/theme-context";
+import { useLanguageStyles } from "../../lib/themeContext";
 
 /**
  * Cloudflare Turnstile ("you're not a robot") on the register screen. The

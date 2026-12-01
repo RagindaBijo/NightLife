@@ -11,7 +11,7 @@ import { API_URL, api, getSession } from '../../../lib/api';
 import { EVENT_MUSIC_MAX, MUSIC_GENRES, musicLabel } from '../../../lib/preferences';
 import { formatClock } from '../../../lib/format';
 import { translate, useI18n } from '../../../lib/i18n';
-import { makeStyles, useTheme } from '../../../lib/theme-context';
+import { makeStyles, useTheme } from '../../../lib/themeContext';
 
 const LEGACY_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const MINUTES = [0, 15, 30, 45];

@@ -2,7 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 /**
  * Personal accounts need a profile photo, first name, last name and username
@@ -19,7 +19,7 @@ export default function CompleteProfileNotice({ missing, compact = false }) {
 
   const button = (
     <Pressable
-      onPress={() => router.push("/protected/profile-folder/edit-profile")}
+      onPress={() => router.push("/protected/profile/edit-profile")}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       accessibilityRole="button"
     >

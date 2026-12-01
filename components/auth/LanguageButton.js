@@ -4,7 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LANGUAGES, useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
-import { useLanguageStyles } from "../../lib/theme-context";
+import { useLanguageStyles } from "../../lib/themeContext";
 
 /**
  * Globe button for the auth screens, so people can switch language before

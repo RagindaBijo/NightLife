@@ -16,7 +16,7 @@ import { Camera, Map as MapLibreMap, NativeUserLocation } from "@maplibre/maplib
 import { setPickedLocation } from "../../../lib/locationPick";
 import { useI18n } from "../../../lib/i18n";
 import { mapStyleFor, toLngLat } from "../../../lib/mapStyle";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 
 // Tbilisi – used when there's no saved location and no GPS
 const DEFAULT_CENTER = { latitude: 41.6938, longitude: 44.8015 };

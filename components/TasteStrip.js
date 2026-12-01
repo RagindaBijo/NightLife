@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Animated, LayoutAnimation, Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { musicIcon, musicLabel, placeIcon, placeLabel } from "../lib/preferences";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 const PREVIEW = 2; // names shown per group while folded
 

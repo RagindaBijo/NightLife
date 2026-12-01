@@ -20,7 +20,7 @@ import PhotoCarousel from "../../../components/PhotoCarousel";
 import { api, getSession } from "../../../lib/api";
 import { translate, useI18n } from "../../../lib/i18n";
 import { postAssetsRatio } from "../../../lib/postShape";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 
 const MAX_SUGGESTIONS = 5;
 const MAX_PHOTOS = 3; // same as POST_PHOTOS_MAX in api/src/index.js

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Dimensions, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../lib/i18n";
-import { useLanguageStyles } from "../lib/theme-context";
+import { useLanguageStyles } from "../lib/themeContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 

@@ -8,9 +8,9 @@ import { useI18n } from "../../lib/i18n";
 import { useNotificationCount, useNotificationPolling } from "../../lib/notifications";
 import { refreshPlan } from "../../lib/plan";
 import { usePushNotifications } from "../../lib/push";
-import { UserTypeContext } from "../../lib/session-context";
+import { UserTypeContext } from "../../lib/sessionContext";
 import { useUnreadCount, useUnreadPolling } from "../../lib/unread";
-import { useTheme } from "../../lib/theme-context";
+import { useTheme } from "../../lib/themeContext";
 
 export default function Layout() {
   const { colors: COLORS } = useTheme();
@@ -127,7 +127,7 @@ export default function Layout() {
           />
 
           <Tabs.Screen
-            name="chat-folder"
+            name="chat"
             options={{
               title: t("tabs.chat"),
               href: isVenue ? null : undefined,
@@ -140,21 +140,21 @@ export default function Layout() {
           />
 
           <Tabs.Screen
-            name="profile-folder"
+            name="profile"
             options={{
               title: t("tabs.profile"),
               tabBarIcon: ({ color, size }) => (
                 <MaterialIcons name="person" size={size} color={color} />
               ),
-              // Only the profile matching the account type exists (see profile-folder/_layout.js)
+              // Only the profile matching the account type exists (see profile/_layout.js)
               href: isVenue
-                ? "/protected/profile-folder/venue-profile"
-                : "/protected/profile-folder/profile",
+                ? "/protected/profile/venue-profile"
+                : "/protected/profile/profile",
             }}
           />
 
           {/* Not in the tab bar: opened from the gear on the profile */}
-          <Tabs.Screen name="settings-folder" options={{ href: null }} />
+          <Tabs.Screen name="settings" options={{ href: null }} />
         </Tabs>
       </SafeAreaView>
     </UserTypeContext.Provider>

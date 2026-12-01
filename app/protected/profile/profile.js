@@ -26,7 +26,7 @@ import { eventStart, formatEventTime, formatOpenHours } from "../../../lib/forma
 import { translate, useI18n } from "../../../lib/i18n";
 import { usePlan } from "../../../lib/plan";
 import { favorites, interests } from "../../../lib/toggles";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import { useOneLineFit } from "../../../lib/oneLineFit";
 import SkeletonList from "../../../components/SkeletonList";
 import { withTap } from "../../../lib/haptics";
@@ -422,7 +422,7 @@ export default function Profile() {
             title={t("profile.noPosts")}
             message={t("profile.noPostsHint")}
             actionLabel={t("profile.createPost")}
-            onAction={() => router.push("/protected/profile-folder/create-post")}
+            onAction={() => router.push("/protected/profile/create-post")}
           />
         );
       }
@@ -433,7 +433,7 @@ export default function Profile() {
               key={post.id}
               onPress={() =>
                 router.push({
-                  pathname: "/protected/profile-folder/post-list",
+                  pathname: "/protected/profile/post-list",
                   params: { userId: String(userId), postId: post.id },
                 })
               }
@@ -474,7 +474,7 @@ export default function Profile() {
               key={venue.id}
               item={venue}
               icon="storefront"
-              onPress={() => router.push(`/protected/home/venueId/${venue.id}`)}
+              onPress={() => router.push(`/protected/home/venue/${venue.id}`)}
               toggle={
                 <FavoriteStar
                   venueId={venue.id}
@@ -506,7 +506,7 @@ export default function Profile() {
             key={event.id}
             item={event}
             icon="event"
-            onPress={() => router.push(`/protected/home/eventId/${event.id}`)}
+            onPress={() => router.push(`/protected/home/event/${event.id}`)}
             toggle={<InterestCheck eventId={event.id} style={styles.cardToggle} />}
           />
         ))}
@@ -537,7 +537,7 @@ export default function Profile() {
             {user.username ? `@${user.username}` : user.name}
           </Text>
           <Pressable
-            onPress={() => router.push("/protected/profile-folder/create-post")}
+            onPress={() => router.push("/protected/profile/create-post")}
             hitSlop={10}
             style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
@@ -546,7 +546,7 @@ export default function Profile() {
             <MaterialIcons name="add-a-photo" size={26} color={COLORS.text} />
           </Pressable>
           <Pressable
-            onPress={() => router.push("/protected/settings-folder/settings")}
+            onPress={() => router.push("/protected/settings/settings")}
             hitSlop={10}
             style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
             accessibilityRole="button"
@@ -595,7 +595,7 @@ export default function Profile() {
                 fontSize={statFit.fontSize}
                 onPress={() =>
                   router.push({
-                    pathname: "/protected/profile-folder/follow",
+                    pathname: "/protected/profile/follow",
                     params: { tab: "followers", username: user.username },
                   })
                 }
@@ -606,7 +606,7 @@ export default function Profile() {
                 fontSize={statFit.fontSize}
                 onPress={() =>
                   router.push({
-                    pathname: "/protected/profile-folder/follow",
+                    pathname: "/protected/profile/follow",
                     params: { tab: "following", username: user.username },
                   })
                 }
@@ -623,7 +623,7 @@ export default function Profile() {
         <View style={styles.actions}>
           <ActionButton
             label={t("profile.editProfile")}
-            onPress={() => router.push("/protected/profile-folder/edit-profile")}
+            onPress={() => router.push("/protected/profile/edit-profile")}
           />
         </View>
       </View>

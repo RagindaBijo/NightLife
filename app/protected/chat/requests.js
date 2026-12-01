@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { api } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import { refreshUnread, subscribeInbox } from "../../../lib/unread";
 import SkeletonList from "../../../components/SkeletonList";
 import { withTap } from "../../../lib/haptics";
@@ -61,7 +61,7 @@ export default function ChatRequests() {
       // Accepting opens the new chat. Going back from it returns here while other
       // requests are waiting, otherwise straight to the chat list
       if (accept && result.chat_id) {
-        const href = `/protected/chat-folder/${result.chat_id}`;
+        const href = `/protected/chat/${result.chat_id}`;
         if (requests.length > 1) router.push(href);
         else router.replace(href);
       }

@@ -22,7 +22,7 @@ import { translate, useI18n } from "../../lib/i18n";
 import { mapStyleFor, toLngLat } from "../../lib/mapStyle";
 import { usePlan } from "../../lib/plan";
 import { VENUE_TYPES, venueTypeIcon, venueTypeLabel } from "../../lib/venueTypes";
-import { makeStyles, useTheme } from "../../lib/theme-context";
+import { makeStyles, useTheme } from "../../lib/themeContext";
 
 // Tbilisi – used until the user's location is known
 const DEFAULT_VIEW = { center: [44.8015, 41.6938], zoom: 12 };
@@ -442,7 +442,7 @@ export default function Maps() {
 
         {selectedVenue && (
           <Pressable
-            onPress={() => router.push(`/protected/home/venueId/${selectedVenue.id}`)}
+            onPress={() => router.push(`/protected/home/venue/${selectedVenue.id}`)}
             style={({ pressed }) => [styles.preview, pressed && styles.previewPressed]}
             accessibilityRole="button"
             accessibilityLabel={t("map.openVenue", { name: selectedVenue.title })}

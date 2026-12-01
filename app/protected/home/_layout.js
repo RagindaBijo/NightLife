@@ -8,8 +8,8 @@ export default function HomeLayout() {
       }}
     >
       <Stack.Screen name="lists" />
-      <Stack.Screen name="eventId/[eventId]" />
-      <Stack.Screen name="venueId/[id]" />
+      <Stack.Screen name="event/[id]" />
+      <Stack.Screen name="venue/[id]" />
     </Stack>
   );
 }

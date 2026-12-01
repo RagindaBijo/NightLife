@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useI18n } from "../lib/i18n";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 /**
  * Asks for the account password before something that can't be undone

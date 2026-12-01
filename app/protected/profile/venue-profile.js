@@ -43,7 +43,7 @@ import { refreshPlan, usePlan } from "../../../lib/plan";
 import VenueProCard from "../../../components/VenueProCard";
 import { takePickedLocation } from "../../../lib/locationPick";
 import { VENUE_TYPES, venueTypeLabel } from "../../../lib/venueTypes";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import SkeletonList from "../../../components/SkeletonList";
 import { withTap } from "../../../lib/haptics";
 
@@ -649,7 +649,7 @@ export default function VenueProfile() {
 
   const openMapPicker = () => {
     router.push({
-      pathname: "/protected/profile-folder/maps",
+      pathname: "/protected/profile/location-picker",
       params: { currentLatLong: venue.lat_long || "" },
     });
   };
@@ -833,7 +833,7 @@ export default function VenueProfile() {
   const renderEvents = () => (
     <View style={styles.sectionBody}>
       <Pressable
-        onPress={() => router.push("/protected/profile-folder/create-event")}
+        onPress={() => router.push("/protected/profile/create-event")}
         style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
         accessibilityRole="button"
       >
@@ -854,7 +854,7 @@ export default function VenueProfile() {
           <Pressable
             key={event.id}
             onPress={() =>
-              router.push(`/protected/profile-folder/create-event?eventId=${event.id}`)
+              router.push(`/protected/profile/create-event?eventId=${event.id}`)
             }
             style={({ pressed }) => [styles.eventRow, pressed && styles.eventRowPressed]}
             accessibilityRole="button"
@@ -957,7 +957,7 @@ export default function VenueProfile() {
       </Text>
       <View style={styles.photoGrid}>
         <Pressable
-          onPress={() => router.push("/protected/profile-folder/create-post")}
+          onPress={() => router.push("/protected/profile/create-post")}
           style={({ pressed }) => [styles.photoTile, styles.addPhotoTile, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel={t("venueProfile.newPost")}
@@ -973,7 +973,7 @@ export default function VenueProfile() {
               key={post.id}
               onPress={() =>
                 router.push({
-                  pathname: "/protected/profile-folder/post-list",
+                  pathname: "/protected/profile/post-list",
                   params: { userId: String(venue.id), postId: post.id },
                 })
               }
@@ -1058,7 +1058,7 @@ export default function VenueProfile() {
           </View>
         </Pressable>
         <Pressable
-          onPress={() => router.push("/protected/settings-folder/settings")}
+          onPress={() => router.push("/protected/settings/settings")}
           hitSlop={8}
           style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
           accessibilityRole="button"
@@ -1152,7 +1152,7 @@ export default function VenueProfile() {
               <Pressable
                 onPress={() =>
                   plan.venue?.limits?.stats_dashboard
-                    ? router.push("/protected/profile-folder/venue-stats")
+                    ? router.push("/protected/profile/venue-stats")
                     : router.push({ pathname: "/paywall", params: { feature: "venue_stats" } })
                 }
                 style={({ pressed }) => [styles.statsLink, pressed && styles.pressed]}

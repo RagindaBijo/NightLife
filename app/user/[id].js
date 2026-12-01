@@ -23,7 +23,7 @@ import { followLabelKey, pressFollow } from "../../lib/follow";
 import { useI18n } from "../../lib/i18n";
 import { isUsedUp, refreshPlan, usePlan } from "../../lib/plan";
 import { useOneLineFit } from "../../lib/oneLineFit";
-import { makeStyles, useTheme } from "../../lib/theme-context";
+import { makeStyles, useTheme } from "../../lib/themeContext";
 import SkeletonList from "../../components/SkeletonList";
 import { tap, withTap } from "../../lib/haptics";
 
@@ -85,7 +85,7 @@ export default function UserProfile() {
         .then((session) => {
           // Your own profile lives in the Profile tab
           if (session && String(session.userId) === String(id)) {
-            router.replace("/protected/profile-folder/profile");
+            router.replace("/protected/profile/profile");
             return null;
           }
           return Promise.all([
@@ -173,7 +173,7 @@ export default function UserProfile() {
     );
 
   // The chat button: request, accept, or open the chat (all checked again by the server)
-  const openChat = (chatId) => router.push(`/protected/chat-folder/${chatId}`, { withAnchor: true });
+  const openChat = (chatId) => router.push(`/protected/chat/${chatId}`, { withAnchor: true });
   const chatAction = async () => {
     setChatBusy(true);
     try {

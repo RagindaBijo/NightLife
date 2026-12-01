@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from "react-native";
 import { api } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 
 /** People you've blocked, with an Unblock button for each. */
 export default function BlockedAccounts() {

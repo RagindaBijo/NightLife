@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import AuthScreen from "../components/auth/AuthScreen";
 import { AUTH_COLORS as C } from "../components/auth/authColors";
 import { useI18n } from "../lib/i18n";
-import { useLanguageStyles } from "../lib/theme-context";
+import { useLanguageStyles } from "../lib/themeContext";
 
 export const options = {
   headerShown: false,

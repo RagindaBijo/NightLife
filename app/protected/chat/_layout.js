@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useTheme } from '../../../lib/theme-context';
+import { useTheme } from '../../../lib/themeContext';
 
 // A conversation opened from elsewhere (Discover, a profile, a notification)
 // still has the chat list under it, so going back lands on a fresh list
@@ -19,7 +19,7 @@ export default function ChatLayout() {
     >
       <Stack.Screen name="chat" />
       <Stack.Screen name="requests" />
-      <Stack.Screen name="[chatId]" />
+      <Stack.Screen name="[id]" />
     </Stack>
   );
 }

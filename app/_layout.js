@@ -7,7 +7,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import ErrorScreen from '../components/ErrorScreen';
 import SplashOverlay from '../components/SplashOverlay';
 import { I18nProvider, useI18n } from '../lib/i18n';
-import { AppThemeProvider, useTheme } from '../lib/theme-context';
+import { AppThemeProvider, useTheme } from '../lib/themeContext';
 
 // Crash reports go to sentry.io (free plan). The DSN isn't a secret: it only lets
 // the app send reports. Development and store builds are kept apart by `environment`.

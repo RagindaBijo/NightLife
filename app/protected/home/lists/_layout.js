@@ -5,7 +5,7 @@ import Events from "./events";
 import Venues from "./venues";
 import { useI18n } from "../../../../lib/i18n";
 import { useOneLineFit } from "../../../../lib/oneLineFit";
-import { useTheme } from "../../../../lib/theme-context";
+import { useTheme } from "../../../../lib/themeContext";
 
 // Label style, and the padding each tab keeps on both sides (react-native-tab-view)
 const LABEL = { fontSize: 16, fontWeight: "700" };

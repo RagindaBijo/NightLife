@@ -21,7 +21,7 @@ import { eventStart, formatEventTime, formatOpenHours, shortAddress } from "../.
 import { favorites } from "../../../../lib/toggles";
 import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../../lib/themeContext";
 import SkeletonList from "../../../../components/SkeletonList";
 
 const SECTIONS = [
@@ -337,7 +337,7 @@ export default function VenueDetail() {
         {events.map((event) => (
           <Pressable
             key={event.id}
-            onPress={() => router.push(`/protected/home/eventId/${event.id}`)}
+            onPress={() => router.push(`/protected/home/event/${event.id}`)}
             style={({ pressed }) => [styles.eventCard, pressed && styles.eventCardPressed]}
             accessibilityRole="button"
             accessibilityLabel={event.title}

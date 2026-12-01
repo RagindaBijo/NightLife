@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../lib/i18n";
 import { MUSIC_GENRES, musicLabel } from "../lib/preferences";
 import { VENUE_TYPES, venueTypeLabel } from "../lib/venueTypes";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 export const RATING_OPTIONS = [
   { value: 0, labelKey: "map.anyRating" },

@@ -2,7 +2,7 @@ import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 /**
  * On the venue's own profile: its plan, and (Venue Pro) the Boost button with

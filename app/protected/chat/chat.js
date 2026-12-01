@@ -14,7 +14,7 @@ import SocialGate from "../../../components/social/SocialGate";
 import { api, getSession } from "../../../lib/api";
 import { formatClock, formatTimeLeft } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import { refreshUnread, subscribeInbox } from "../../../lib/unread";
 import { usePlan } from "../../../lib/plan";
 import SkeletonList from "../../../components/SkeletonList";
@@ -47,7 +47,7 @@ function ChatHeader({ requestCount = 0 }) {
         <Text style={styles.title}>{t("chat.messages")}</Text>
         {/* Chat requests live on their own screen; the number shows how many are waiting */}
         <Pressable
-          onPress={() => router.push("/protected/chat-folder/requests")}
+          onPress={() => router.push("/protected/chat/requests")}
           style={({ pressed }) => [styles.requestsButton, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel={t("chat.requestsTitle")}
@@ -151,7 +151,7 @@ function ChatList() {
     setRefreshing(false);
   };
 
-  const openChat = (chat) => router.push(`/protected/chat-folder/${chat.id}`);
+  const openChat = (chat) => router.push(`/protected/chat/${chat.id}`);
   const requestCount = data?.requests.length ?? 0;
 
   const header = <ChatHeader requestCount={requestCount} />;

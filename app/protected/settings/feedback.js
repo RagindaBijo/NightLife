@@ -13,7 +13,7 @@ import {
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { api } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 
 const MAX_LENGTH = 2000;
 const MIN_LENGTH = 5;

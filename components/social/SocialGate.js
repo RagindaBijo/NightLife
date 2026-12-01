@@ -6,7 +6,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { api } from "../../lib/api";
 import CompleteProfileNotice from "../CompleteProfileNotice";
 import { useI18n } from "../../lib/i18n";
-import { makeStyles, useTheme } from "../../lib/theme-context";
+import { makeStyles, useTheme } from "../../lib/themeContext";
 import { MIN_AGE, birthDateToIso, maskBirthDate } from "../../lib/validation";
 
 /**

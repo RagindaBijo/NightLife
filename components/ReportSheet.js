@@ -14,7 +14,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 // Same list as REPORT_REASONS in the worker
 export const REPORT_REASONS = ["fake_account", "sexual_content", "other"];

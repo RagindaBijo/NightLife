@@ -18,7 +18,7 @@ import { eventStart, formatEventTime, parseEventTime } from "../../../../lib/for
 import { musicIcon, musicLabel } from "../../../../lib/preferences";
 import { interests } from "../../../../lib/toggles";
 import { useI18n } from "../../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../../lib/themeContext";
 import SkeletonList from "../../../../components/SkeletonList";
 
 const SECTIONS = [
@@ -30,7 +30,7 @@ export default function EventDetail() {
   const { colors: COLORS } = useTheme();
   const { t } = useI18n();
   const styles = useStyles();
-  const { eventId } = useLocalSearchParams();
+  const { id: eventId } = useLocalSearchParams();
   const navigation = useNavigation();
   const router = useRouter();
   const [event, setEvent] = useState(null);
@@ -161,7 +161,7 @@ export default function EventDetail() {
           <View style={styles.infoCard}>
             {event.venueId ? (
               <Pressable
-                onPress={() => router.push(`/protected/home/venueId/${event.venueId}`)}
+                onPress={() => router.push(`/protected/home/venue/${event.venueId}`)}
                 style={({ pressed }) => [styles.infoRow, pressed && styles.infoRowPressed]}
                 accessibilityRole="button"
                 accessibilityLabel={t("event.openVenue", { name: venue?.title ?? "" })}

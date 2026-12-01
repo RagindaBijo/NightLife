@@ -20,8 +20,8 @@ import { unregisterPush } from "../../../lib/push";
 import { APP_INFO } from "../../../lib/appInfo";
 import { LANGUAGES, useI18n } from "../../../lib/i18n";
 import { usePlan } from "../../../lib/plan";
-import { useUserType } from "../../../lib/session-context";
-import { THEMES, makeStyles, useTheme } from "../../../lib/theme-context";
+import { useUserType } from "../../../lib/sessionContext";
+import { THEMES, makeStyles, useTheme } from "../../../lib/themeContext";
 
 // ── UI pieces ────────────────────────────────────
 
@@ -67,7 +67,7 @@ function Section({ title, children }) {
   );
 }
 
-// "system" follows the phone; the rest are THEMES in lib/theme-context.js
+// "system" follows the phone; the rest are THEMES in lib/themeContext.js
 const THEME_OPTIONS = [
   { key: "system", labelKey: "settings.themeSystem" },
   { key: "dark", labelKey: "settings.themeDark" },
@@ -451,21 +451,21 @@ export default function Settings() {
             onPress={() =>
               router.push(
                 isVenue
-                  ? "/protected/profile-folder/venue-profile"
-                  : "/protected/profile-folder/edit-profile",
+                  ? "/protected/profile/venue-profile"
+                  : "/protected/profile/edit-profile",
               )
             }
           />
           <Row
             icon="block"
             label={t("settings.blockedAccounts")}
-            onPress={() => router.push("/protected/settings-folder/blocked")}
+            onPress={() => router.push("/protected/settings/blocked")}
           />
           <Row icon="notifications-none" label={t("settings.notifications")} badge={t("settings.soon")} />
           <Row
             icon="lock-outline"
             label={t("settings.changePassword")}
-            onPress={() => router.push("/protected/settings-folder/change-password")}
+            onPress={() => router.push("/protected/settings/change-password")}
             last
           />
         </Section>
@@ -507,7 +507,7 @@ export default function Settings() {
           <Row
             icon="rate-review"
             label={t("settings.sendFeedback")}
-            onPress={() => router.push("/protected/settings-folder/feedback")}
+            onPress={() => router.push("/protected/settings/feedback")}
             last
           />
         </Section>
@@ -516,12 +516,12 @@ export default function Settings() {
           <Row
             icon="privacy-tip"
             label={t("settings.privacyPolicy")}
-            onPress={() => router.push("/protected/settings-folder/privacy-policy")}
+            onPress={() => router.push("/protected/settings/privacy-policy")}
           />
           <Row
             icon="gavel"
             label={t("settings.termsOfUse")}
-            onPress={() => router.push("/protected/settings-folder/terms-conditions")}
+            onPress={() => router.push("/protected/settings/terms-conditions")}
             last
           />
         </Section>
@@ -560,7 +560,7 @@ export default function Settings() {
       <HelpSheet
         visible={helpOpen}
         onClose={() => setHelpOpen(false)}
-        onFeedback={() => router.push("/protected/settings-folder/feedback")}
+        onFeedback={() => router.push("/protected/settings/feedback")}
       />
       <PasswordConfirmSheet
         visible={confirmingDelete}

@@ -7,7 +7,7 @@ import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { openProfile } from "../lib/openProfile";
 import { usePlan } from "../lib/plan";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 import { timeAgo } from "./PostCard";
 import ReviewSheet from "./ReviewSheet";
 

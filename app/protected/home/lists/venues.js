@@ -17,7 +17,7 @@ import { formatOpenHours } from "../../../../lib/format";
 import { favorites } from "../../../../lib/toggles";
 import { venueTypeIcon, venueTypeLabel } from "../../../../lib/venueTypes";
 import { useI18n } from "../../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../../lib/themeContext";
 import SkeletonList from "../../../../components/SkeletonList";
 import { withTap } from "../../../../lib/haptics";
 
@@ -164,7 +164,7 @@ export default function Venues() {
       <VenueCard
         venue={item}
         showFavorite={userType === "1"}
-        onPress={() => router.push(`/protected/home/venueId/${item.id}`)}
+        onPress={() => router.push(`/protected/home/venue/${item.id}`)}
       />
     ),
     [userType, router],

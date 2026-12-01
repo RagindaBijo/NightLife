@@ -3,7 +3,7 @@ import { forwardRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useI18n } from "../../lib/i18n";
 import { AUTH_COLORS as C } from "./authColors";
-import { useLanguageStyles } from "../../lib/theme-context";
+import { useLanguageStyles } from "../../lib/themeContext";
 
 const STATUS_ICONS = {
   ok: { name: "check-circle", color: C.success },

@@ -5,7 +5,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { translate, useI18n } from "../lib/i18n";
 import { postRatio } from "../lib/postShape";
 import PhotoCarousel from "./PhotoCarousel";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 import { tap } from "../lib/haptics";
 
 const DOUBLE_TAP_MS = 280;

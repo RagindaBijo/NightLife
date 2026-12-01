@@ -10,7 +10,7 @@ import PasswordChecklist from "../components/auth/PasswordChecklist";
 import { api, saveSession } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { EMAIL_RE, isStrongPassword, normalizeEmail } from "../lib/validation";
-import { useLanguageStyles } from "../lib/theme-context";
+import { useLanguageStyles } from "../lib/themeContext";
 
 /**
  * Forgot password: 1) the email gets a 6-digit code, 2) code + new password.

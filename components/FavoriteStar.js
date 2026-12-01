@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, TouchableOpacity } from "react-native";
 import { useI18n } from "../lib/i18n";
-import { useTheme } from "../lib/theme-context";
+import { useTheme } from "../lib/themeContext";
 import { favorites } from "../lib/toggles";
 
 /**

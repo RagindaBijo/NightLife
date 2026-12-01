@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useI18n } from '../../../lib/i18n';
-import { useTheme } from '../../../lib/theme-context';
+import { useTheme } from '../../../lib/themeContext';
 
 export default function SettingsLayout() {
   const { colors: COLORS } = useTheme();

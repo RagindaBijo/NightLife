@@ -7,7 +7,7 @@ import { api, getSession } from "../lib/api";
 import { followLabelKey, pressFollow } from "../lib/follow";
 import { useI18n } from "../lib/i18n";
 import { openProfile } from "../lib/openProfile";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 import { tap, withTap } from "../lib/haptics";
 
 /**

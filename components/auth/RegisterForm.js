@@ -21,7 +21,7 @@ import GradientButton from "./GradientButton";
 import HumanCheck from "./HumanCheck";
 import PasswordChecklist from "./PasswordChecklist";
 import TermsCheckbox from "./TermsCheckbox";
-import { useLanguageStyles } from "../../lib/theme-context";
+import { useLanguageStyles } from "../../lib/themeContext";
 
 // Server error codes → which field shows them and the translated text
 const SERVER_ERRORS = {

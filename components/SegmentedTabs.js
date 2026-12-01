@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { useOneLineFit } from "../lib/oneLineFit";
-import { makeStyles } from "../lib/theme-context";
+import { makeStyles } from "../lib/themeContext";
 
 /**
  * Pill-style switcher for sections of a page, e.g. Status / Events / About.

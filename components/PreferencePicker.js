@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { MAX_PREFERENCES, MIN_PREFERENCES } from "../lib/preferences";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 /**
  * Pick-several chips with a counter, e.g. music styles or kinds of places.

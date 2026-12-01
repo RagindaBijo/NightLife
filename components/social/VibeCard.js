@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { formatEventTime } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { musicIcon, musicLabel, placeIcon, placeLabel } from "../../lib/preferences";
-import { makeStyles, useTheme } from "../../lib/theme-context";
+import { makeStyles, useTheme } from "../../lib/themeContext";
 
 const DETAILS_MAX = 0.36; // the opened details take at most this share of the card
 const CHIP_GAP = 6;

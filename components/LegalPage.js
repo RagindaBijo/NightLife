@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { ScrollView, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 /**
  * Readable layout for legal texts.

@@ -7,7 +7,7 @@ import { api } from "../lib/api";
 import { APP_INFO } from "../lib/appInfo";
 import { useI18n } from "../lib/i18n";
 import { refreshPlan, setPlan, usePlan } from "../lib/plan";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 // The Free vs paid table (same as PLAN_FEATURES / PLAN_LIMITS / VENUE_LIMITS in
 // api/src/shared.js). `key` matches the ?feature= a locked spot opens the

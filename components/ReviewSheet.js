@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { refreshPlan } from "../lib/plan";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 
 // Keep in sync with REVIEW_MIN / REVIEW_MAX in api/src/index.js
 export const REVIEW_MIN = 200;

@@ -20,7 +20,7 @@ import { openProfile } from "../../lib/openProfile";
 import { usePostFeed } from "../../lib/usePostFeed";
 import { useI18n } from "../../lib/i18n";
 import { useNotificationCount } from "../../lib/notifications";
-import { makeStyles, useTheme } from "../../lib/theme-context";
+import { makeStyles, useTheme } from "../../lib/themeContext";
 import SkeletonList from "../../components/SkeletonList";
 import { withTap } from "../../lib/haptics";
 
@@ -76,7 +76,7 @@ export default function Social() {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
-  const openCreatePost = () => router.push("/protected/profile-folder/create-post");
+  const openCreatePost = () => router.push("/protected/profile/create-post");
 
   // Tap a post's author: their profile (or a venue's page, or your own profile)
   const openAuthor = useCallback(

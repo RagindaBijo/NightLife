@@ -18,7 +18,7 @@ import { musicIcon, musicLabel } from "../../../../lib/preferences";
 import { interests } from "../../../../lib/toggles";
 import { useI18n } from "../../../../lib/i18n";
 import { usePlan } from "../../../../lib/plan";
-import { makeStyles, useTheme } from "../../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../../lib/themeContext";
 import SkeletonList from "../../../../components/SkeletonList";
 import { withTap } from "../../../../lib/haptics";
 
@@ -199,7 +199,7 @@ export default function Events() {
       <EventCard
         event={item}
         showInterest={userType === "1"}
-        onPress={() => router.push(`/protected/home/eventId/${item.id}`)}
+        onPress={() => router.push(`/protected/home/event/${item.id}`)}
       />
     ),
     [userType, router],

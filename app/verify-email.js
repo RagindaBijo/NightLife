@@ -8,7 +8,7 @@ import { AUTH_COLORS as C } from "../components/auth/authColors";
 import GradientButton from "../components/auth/GradientButton";
 import { api, clearSession } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { useLanguageStyles } from "../lib/theme-context";
+import { useLanguageStyles } from "../lib/themeContext";
 
 /**
  * Confirm your email: the 6-digit code sent by email. Required: opened after

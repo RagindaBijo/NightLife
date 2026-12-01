@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { makeStyles } from "../lib/theme-context";
+import { makeStyles } from "../lib/themeContext";
 
 // How many placeholder items each kind shows (enough to fill a screen)
 const COUNT = { post: 2, card: 3, row: 8, profile: 1, page: 1, discover: 1, stats: 1 };

@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { useI18n } from '../../../lib/i18n';
-import { useUserType } from '../../../lib/session-context';
-import { useTheme } from '../../../lib/theme-context';
+import { useUserType } from '../../../lib/sessionContext';
+import { useTheme } from '../../../lib/themeContext';
 
 export default function ProfileFolderLayout() {
   const { colors: COLORS } = useTheme();
@@ -30,7 +30,7 @@ export default function ProfileFolderLayout() {
       <Stack.Screen name="create-event" options={{ headerShown: true, title: t('createEvent.newEvent') }} />
       <Stack.Screen name="create-post" options={{ headerShown: true, title: t('createPost.title') }} />
       <Stack.Screen name="post-list" options={{ headerShown: true, title: t('profile.posts') }} />
-      <Stack.Screen name="maps" options={{ headerShown: false }} />
+      <Stack.Screen name="location-picker" options={{ headerShown: false }} />
       <Stack.Screen name="venue-stats" options={{ headerShown: false }} />
     </Stack>
   );

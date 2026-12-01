@@ -20,7 +20,7 @@ import PreferencePicker from "../../../components/PreferencePicker";
 import { API_URL, api, getSession } from "../../../lib/api";
 import { MIN_PREFERENCES, MUSIC_GENRES, PLACE_TYPES, musicLabel, placeLabel } from "../../../lib/preferences";
 import { translate, useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 
 const SHEET_CLOSE_MS = 400; // the photo menu's fade-out, plus a little margin
 

@@ -11,7 +11,7 @@ import { api, saveSession } from "../lib/api";
 import { APP_INFO } from "../lib/appInfo";
 import { useI18n } from "../lib/i18n";
 import { normalizeEmail } from "../lib/validation";
-import { useLanguageStyles } from "../lib/theme-context";
+import { useLanguageStyles } from "../lib/themeContext";
 
 export const options = {
   headerShown: false,

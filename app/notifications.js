@@ -10,7 +10,7 @@ import { answerFollowRequest, followLabelKey, pressFollow } from "../lib/follow"
 import { useI18n } from "../lib/i18n";
 import { setNotificationCount } from "../lib/notifications";
 import { openProfile } from "../lib/openProfile";
-import { makeStyles, useTheme } from "../lib/theme-context";
+import { makeStyles, useTheme } from "../lib/themeContext";
 import SkeletonList from "../components/SkeletonList";
 import { withTap } from "../lib/haptics";
 

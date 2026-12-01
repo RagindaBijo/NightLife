@@ -12,7 +12,7 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { api, getSession, saveSession } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import { PASSWORD_MIN_LENGTH, PASSWORD_RULES, isStrongPassword } from "../../../lib/validation";
 
 function PasswordField({ label, value, onChangeText, error, autoComplete }) {

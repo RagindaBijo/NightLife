@@ -12,7 +12,7 @@ import { API_URL, api, getSession } from "../../../lib/api";
 import { formatClock, formatTimeLeft } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
 import { musicIcon, musicLabel, placeIcon, placeLabel } from "../../../lib/preferences";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import { refreshUnread } from "../../../lib/unread";
 import { usePlan } from "../../../lib/plan";
 import { tap } from "../../../lib/haptics";
@@ -29,7 +29,7 @@ const SEPARATOR_GAP_MS = 30 * 60 * 1000; // a time label after a longer pause
  * server a moment later.
  */
 export default function ChatDetail() {
-  const { chatId } = useLocalSearchParams();
+  const { id: chatId } = useLocalSearchParams();
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();

@@ -12,7 +12,7 @@ import OptionsSheet from "../../../components/OptionsSheet";
 import PostCard from "../../../components/PostCard";
 import { usePostFeed } from "../../../lib/usePostFeed";
 import { useI18n } from "../../../lib/i18n";
-import { makeStyles, useTheme } from "../../../lib/theme-context";
+import { makeStyles, useTheme } from "../../../lib/themeContext";
 import SkeletonList from "../../../components/SkeletonList";
 import { withTap } from "../../../lib/haptics";
 
